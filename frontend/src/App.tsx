@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileText, FolderOpen, LoaderCircle, Sparkles, UploadCloud, X } from 'lucide-react';
 import { fileError } from './files';
+import { uploadBulk } from './bulkUpload';
+const BULK_LIMIT = 10000;
 import { attachOriginals, MAX_FILES, updateReview } from './screening';
 import type { Candidate, Decision, ReviewCategory } from './screening';
 
@@ -44,6 +46,9 @@ export default function App({ token = '' }: { token?: string }) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [bulkStatus, setBulkStatus] = useState('');
+  const bulkEnabled = import.meta.env.VITE_ENABLE_BULK_UPLOAD === '1' && !!token;
+  const selectionLimit = bulkEnabled ? BULK_LIMIT : MAX_FILES;
   const [credits, setCredits] = useState<number | null>(null);
 
   async function refreshCredits() {
@@ -75,13 +80,30 @@ export default function App({ token = '' }: { token?: string }) {
       if (issue) issues.push(issue);
       else if (!next.some(f => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified && f.webkitRelativePath === file.webkitRelativePath)) next.push(file);
     });
-    if (next.length > MAX_FILES) issues.push(`Up to ${MAX_FILES} files per batch. Extra files were not added.`);
-    setFiles(next.slice(0, MAX_FILES));
+    if (next.length > selectionLimit) issues.push(`Up to ${selectionLimit} files per batch. Extra files were not added.`);
+    setFiles(next.slice(0, selectionLimit));
+    setBulkStatus('');
     setErrors(issues);
   }
 
+  async function stageBulk() {
+    if (!bulkEnabled || busy || !files.length) return;
+    setBusy(true);
+    setErrors([]);
+    setBulkStatus('Uploading resumes…');
+    try {
+      await uploadBulk([...files], token, count => setBulkStatus(`Uploaded ${count} of ${files.length} resumes`));
+      setBulkStatus('Upload verified. Bulk analysis is not available yet.');
+    } catch (error) {
+      setBulkStatus('Upload not verified.');
+      setErrors([error instanceof Error ? error.message : 'Bulk upload failed.']);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function analyze() {
-    if (!files.length || !requirements.trim() || busy) return;
+    if (!files.length || files.length > MAX_FILES || !requirements.trim() || busy) return;
     setBusy(true);
     setErrors([]);
     const batch = [...files];
@@ -124,7 +146,7 @@ export default function App({ token = '' }: { token?: string }) {
       <div className="dropzone" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
         <UploadCloud size={30} aria-hidden="true"/>
         <h2>Drop your resumes here</h2>
-        <p>PDF / DOCX · 10 MB per file · Up to {MAX_FILES} per batch</p>
+        <p>PDF / DOCX · 10 MB per file · Up to {selectionLimit} per batch</p>
         <div className="upload-actions">
           <button className="secondary" disabled={busy} onClick={() => input.current?.click()}><FileText size={16}/>Choose files</button>
           <button className="secondary" disabled={busy} onClick={() => folder.current?.click()}><FolderOpen size={16}/>Choose folder</button>
@@ -133,7 +155,10 @@ export default function App({ token = '' }: { token?: string }) {
         <input ref={folder} aria-label="Upload resume folder" type="file" multiple hidden {...{ webkitdirectory: '', directory: '' }} onChange={e => { addFiles(e.target.files); e.target.value = ''; }}/>
       </div>
       {!!files.length && <ul className="file-list" aria-label="Selected resumes">{files.map((file, index) => <li key={index}><FileText size={15} aria-hidden="true"/><span>{file.webkitRelativePath || file.name}</span><button aria-label={`Remove ${file.webkitRelativePath || file.name}`} disabled={busy} onClick={() => setFiles(current => current.filter((_, i) => i !== index))}><X size={16}/></button></li>)}</ul>}
-      <button className="analyze" disabled={!files.length || !requirements.trim() || busy} onClick={analyze}>{busy ? <LoaderCircle className="spin" size={19}/> : <Sparkles size={19}/>} {busy ? 'Analyzing resumes…' : 'Analyze Resumes'}</button>
+      {bulkEnabled && <button className="secondary" disabled={!files.length || busy} onClick={stageBulk}>Upload bulk resumes</button>}
+      {bulkEnabled && bulkStatus && <p className="disclosure" role="status">{bulkStatus}</p>}
+      {files.length > MAX_FILES && <p className="disclosure">Bulk upload only. Analysis currently supports up to {MAX_FILES} resumes.</p>}
+      <button className="analyze" disabled={!files.length || files.length > MAX_FILES || !requirements.trim() || busy} onClick={analyze}>{busy ? <LoaderCircle className="spin" size={19}/> : <Sparkles size={19}/>} {busy ? 'Analyzing resumes…' : 'Analyze Resumes'}</button>
       <p className="disclosure" role="status">AI-assisted screening. Human review is required for every candidate. Enter one essential requirement per line.</p>
       {!!errors.length && <div className="errors" role="alert">{errors.map((error, i) => <p key={i}>{error}</p>)}</div>}
     </section>
