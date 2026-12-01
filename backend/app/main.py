@@ -60,6 +60,8 @@ app = FastAPI(
     version="0.3.0",
     lifespan=lifespan,
 )
+from app.security_headers import SecurityHeaders
+app.add_middleware(SecurityHeaders)
 app.include_router(auth_router)
 app.include_router(recovery_router)
 app.include_router(credits_router)
