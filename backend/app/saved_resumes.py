@@ -1,0 +1,72 @@
+"""Opt-in persistent originals, stored transactionally in the private database.
+Requires encrypted database volume for production. No HTTP exposure yet.
+"""
+import hashlib
+import os
+import secrets
+import time
+from app.auth import connection
+from app.temporary_storage import _validate, read_resume
+
+
+def initialize_saved_resumes():
+    with connection() as db:
+        db.execute('''CREATE TABLE IF NOT EXISTS saved_resumes (
+            file_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+            filename TEXT NOT NULL, data BLOB NOT NULL, sha256 TEXT NOT NULL,
+            byte_count INTEGER NOT NULL, created_at INTEGER NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)''')
+        db.execute('CREATE INDEX IF NOT EXISTS saved_resumes_owner ON saved_resumes(user_id,file_id)')
+
+
+def enabled():
+    if os.getenv('RESUMEPILOT_ENABLE_SAVED_RESUMES') != '1':
+        raise RuntimeError('Saved resumes disabled.')
+    initialize_saved_resumes()
+
+
+def save_resume(user_id, filename, data):
+    enabled()
+    _validate(filename, data, 1)
+    fid = secrets.token_hex(24)
+    with connection() as db:
+        db.execute('BEGIN IMMEDIATE')
+        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(byte_count),0) FROM saved_resumes WHERE user_id=?', (user_id,)).fetchone()
+        if count >= 20000 or size + len(data) > 20 * 1024**3:
+            raise ValueError('Saved resume quota exceeded.')
+        db.execute('INSERT INTO saved_resumes VALUES (?,?,?,?,?,?,?)', (fid,user_id,filename,data,hashlib.sha256(data).hexdigest(),len(data),int(time.time())))
+    return fid
+
+
+def save_from_temporary(user_id, file_id):
+    enabled()
+    name, data = read_resume(user_id, file_id)
+    return save_resume(user_id, name, data)
+
+
+def read_saved_resume(user_id, file_id):
+    enabled()
+    with connection() as db:
+        row = db.execute('SELECT filename,data,sha256,byte_count FROM saved_resumes WHERE user_id=? AND file_id=?', (user_id,file_id)).fetchone()
+    if row is None:
+        raise FileNotFoundError('Saved resume unavailable.')
+    name, data, digest, size = row
+    if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+        raise OSError('Saved resume integrity check failed.')
+    return name, data
+
+
+def list_saved_resumes(user_id, *, after='', limit=100):
+    enabled()
+    if type(limit) is not int or not 1 <= limit <= 200 or not isinstance(after,str):
+        raise ValueError('Invalid pagination.')
+    with connection() as db:
+        rows = db.execute('SELECT file_id,filename,byte_count,created_at FROM saved_resumes WHERE user_id=? AND file_id>? ORDER BY file_id LIMIT ?', (user_id,after,limit)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def delete_saved_resume(user_id, file_id):
+    enabled()
+    with connection() as db:
+        db.execute('PRAGMA secure_delete=ON')
+        return db.execute('DELETE FROM saved_resumes WHERE user_id=? AND file_id=?', (user_id,file_id)).rowcount == 1
