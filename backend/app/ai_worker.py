@@ -3,6 +3,8 @@ import os
 from app.ai_analysis import analyze_evidence
 from app.worker_execution import execute_one
 from app.worker_results import persist_success
+from app.worker_partial import persist_outcomes
+from app.openai_provider import ProviderError
 
 
 def process_one(extract_text, *, transport=None):
@@ -11,15 +13,31 @@ def process_one(extract_text, *, transport=None):
     if not callable(extract_text):
         raise TypeError('Text extractor required.')
     def processor(requirements, uploads):
-        # Extract all inputs before contacting the provider.
-        texts = [extract_text(name, data) for name, data in uploads]
-        if any(not isinstance(t, str) or not t.strip() or len(t) > 100000 for t in texts):
-            raise ValueError('Invalid extracted resume text.')
-        return [analyze_evidence(requirements, t, transport=transport) for t in texts]
+        outcomes = []
+        for name, data in uploads:
+            try:
+                text = extract_text(name, data)
+                if not isinstance(text, str) or not text.strip() or len(text) > 100000:
+                    raise ValueError('Invalid extracted resume text.')
+            except Exception:
+                outcomes.append({'error': 'analysis_failed'})
+                continue
+            try:
+                outcomes.append({'result': analyze_evidence(requirements, text, transport=transport)})
+            except (ProviderError, ValueError):
+                # Stop contacting the provider after a failure; no automatic retries.
+                outcomes.append({'error': 'analysis_failed'})
+                outcomes.extend({'error': 'analysis_failed'} for _ in range(len(uploads)-len(outcomes)))
+                break
+        return outcomes
     outcome = execute_one(processor, lease_seconds=3600)
     if outcome is None:
         return False
     claim, results = outcome
-    if not persist_success(claim, results):
+    if all("result" in item for item in results):
+        settled = persist_success(claim, [item["result"] for item in results])
+    else:
+        settled = persist_outcomes(claim, results)
+    if not settled:
         raise RuntimeError('Worker settlement rejected.')
     return True
