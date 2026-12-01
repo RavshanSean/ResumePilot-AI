@@ -23,6 +23,9 @@ def analyze_json(requirements, resume_text, *, transport=None):
                'max_completion_tokens': 1500}
     request = urllib.request.Request('https://api.openai.com/v1/chat/completions', data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer '+key, 'Content-Type': 'application/json'}, method='POST')
     try:
+        if transport is None:
+            from app.provider_budget import reserve_provider_attempt
+            reserve_provider_attempt()
         with (transport or urllib.request.urlopen)(request, timeout=30) as response:
             raw = response.read(1000001)
         if len(raw) > 1000000:
