@@ -68,6 +68,8 @@ from app.job_status import router as job_status_router
 app.include_router(job_status_router)
 from app.async_routes import router as async_router
 app.include_router(async_router)
+from app.bulk_analysis_routes import router as bulk_analysis_router
+app.include_router(bulk_analysis_router)
 from app.bulk_routes import router as bulk_router
 app.include_router(bulk_router)
 
