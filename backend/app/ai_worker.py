@@ -40,4 +40,6 @@ def process_one(extract_text, *, transport=None):
         settled = persist_outcomes(claim, results)
     if not settled:
         raise RuntimeError('Worker settlement rejected.')
+    from app.post_completion import synchronize_completed
+    synchronize_completed(claim)
     return True
