@@ -74,6 +74,8 @@ from app.bulk_analysis_routes import router as bulk_analysis_router
 app.include_router(bulk_analysis_router)
 from app.bulk_routes import router as bulk_router
 app.include_router(bulk_router)
+from app.history_routes import router as history_router
+app.include_router(history_router)
 
 
 def screening_access(
