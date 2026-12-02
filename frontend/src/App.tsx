@@ -1,3 +1,4 @@
+import SavedHistory from './SavedHistory';
 import { useEffect, useRef, useState } from 'react';
 import { FileText, FolderOpen, LoaderCircle, Sparkles, UploadCloud, X } from 'lucide-react';
 import { fileError } from './files';
@@ -199,6 +200,7 @@ export default function App({ token = '' }: { token?: string }) {
         {!candidates.some(candidate => candidate.category === category) && <p className="empty">{category === 'Review First' ? 'Candidates with evidence supporting every essential requirement appear here.' : 'Candidates requiring further review appear here.'}</p>}
       </section>)}
     </section>
+    {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedHistory key={token} token={token}/>}
     <p className="review-note">AI suggests review priorities. You control all decisions. No automatic rejections. Reviews reset on reload.</p>
   </main>;
 }
