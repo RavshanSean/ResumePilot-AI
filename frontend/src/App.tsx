@@ -1,3 +1,4 @@
+import SavedOriginals from './SavedOriginals';
 import SavedFolders from './SavedFolders';
 import SavedHistory from './SavedHistory';
 import { useEffect, useRef, useState } from 'react';
@@ -203,6 +204,7 @@ export default function App({ token = '' }: { token?: string }) {
     </section>
     {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedHistory key={token} token={token}/>}
     {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedFolders key={token} token={token}/>}
+    {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedOriginals key={token} token={token}/>}
     <p className="review-note">AI suggests review priorities. You control all decisions. No automatic rejections. Unsaved local reviews reset on reload.</p>
   </main>;
 }
