@@ -98,3 +98,22 @@ def remove_original(file_id: str, user=Depends(current_user)):
     if not delete_saved_resume(user['id'], file_id):
         raise HTTPException(404, 'Original unavailable.')
     return {'deleted': True}
+
+
+@router.get('/candidate-original/{request_id}/{position}')
+def candidate_original(request_id: str, position: int, user=Depends(current_user)):
+    from app.auth import connection
+    enabled()
+    if os.getenv('RESUMEPILOT_ENABLE_SAVED_RESUMES') != '1':
+        raise HTTPException(503, 'Saved resumes disabled.')
+    with connection() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='saved_job_originals'").fetchone():
+            raise HTTPException(404, 'Original unavailable.')
+        row = db.execute("""SELECT s.file_id,s.filename FROM saved_job_originals o
+            JOIN saved_resumes s ON s.file_id=o.file_id AND s.user_id=o.user_id
+            JOIN candidate_folder_entries c ON c.user_id=o.user_id AND c.request_id=o.request_id AND c.position=o.position
+            WHERE o.user_id=? AND o.request_id=? AND o.position=?""",
+            (user['id'],request_id,position)).fetchone() if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='candidate_folder_entries'").fetchone() else None
+    if row is None:
+        raise HTTPException(404, 'Original unavailable.')
+    return dict(row)
