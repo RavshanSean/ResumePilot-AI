@@ -44,6 +44,23 @@ function Folder({token, category, revision, changed}: {token: string; category: 
       if (!signal.aborted) setDetail({entry, value: data[entry.position]});
     });
   }
+  function download(entry: Entry) {
+    void run(async signal => {
+      const lookup = await fetch(`/api/library/candidate-original/${encodeURIComponent(entry.request_id)}/${entry.position}`, {headers, signal, cache:'no-store'});
+      if (lookup.status === 404) { setError('Original resume unavailable. Saved evidence remains accessible.'); return; }
+      if (!lookup.ok) throw new Error('Original unavailable');
+      const original = await lookup.json();
+      const response = await fetch(`/api/library/originals/${encodeURIComponent(original.file_id)}`, {headers, signal, cache:'no-store'});
+      if (!response.ok) throw new Error('Download failed');
+      const blob = await response.blob();
+      if (signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = original.filename;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
   function move(entry: Entry) {
     void run(async signal => {
       const response = await fetch('/api/library/folders/review', {method:'POST', headers:{...headers,'Content-Type':'application/json'}, signal, body:JSON.stringify({...entry,category:category === 'Review First' ? 'Needs Review' : 'Review First'})});
@@ -59,6 +76,7 @@ function Folder({token, category, revision, changed}: {token: string; category: 
     {items.map(entry => <article className="candidate-card" key={JSON.stringify([entry.request_id,entry.position])}>
       <h3>Candidate {entry.position + 1}</h3><p className="hint" style={{overflowWrap:'anywhere'}}>Analysis: {entry.request_id}</p>
       <button className="secondary" disabled={busy} onClick={() => inspect(entry)}>Inspect evidence</button>
+      <button className="secondary" disabled={busy} onClick={() => download(entry)}>Download original</button>
       <button className="secondary" disabled={busy} onClick={() => move(entry)}>Move to {category === 'Review First' ? 'Needs Review' : 'Review First'}</button>
     </article>)}
     {cursor && <button className="secondary" disabled={busy} onClick={() => void load(cursor)}>Next page</button>}
