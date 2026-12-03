@@ -1,3 +1,4 @@
+import SavedFolders from './SavedFolders';
 import SavedHistory from './SavedHistory';
 import { useEffect, useRef, useState } from 'react';
 import { FileText, FolderOpen, LoaderCircle, Sparkles, UploadCloud, X } from 'lucide-react';
@@ -201,6 +202,7 @@ export default function App({ token = '' }: { token?: string }) {
       </section>)}
     </section>
     {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedHistory key={token} token={token}/>}
-    <p className="review-note">AI suggests review priorities. You control all decisions. No automatic rejections. Reviews reset on reload.</p>
+    {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedFolders key={token} token={token}/>}
+    <p className="review-note">AI suggests review priorities. You control all decisions. No automatic rejections. Unsaved local reviews reset on reload.</p>
   </main>;
 }
