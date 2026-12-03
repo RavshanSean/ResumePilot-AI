@@ -67,3 +67,34 @@ def originals(after: str = '', limit: int = Query(100, ge=1, le=200), user=Depen
     if os.getenv('RESUMEPILOT_ENABLE_SAVED_RESUMES') != '1':
         raise HTTPException(503, 'Saved resumes disabled.')
     return {'items': list_saved_resumes(user['id'], after=after, limit=limit)}
+
+
+@router.get('/originals/{file_id}')
+def download_original(file_id: str, user=Depends(current_user)):
+    from urllib.parse import quote
+    from fastapi.responses import Response
+    from app.saved_resumes import read_saved_resume
+    enabled()
+    if os.getenv('RESUMEPILOT_ENABLE_SAVED_RESUMES') != '1':
+        raise HTTPException(503, 'Saved resumes disabled.')
+    try:
+        name, data = read_saved_resume(user['id'], file_id)
+    except FileNotFoundError:
+        raise HTTPException(404, 'Original unavailable.') from None
+    except OSError:
+        raise HTTPException(500, 'Original integrity check failed.') from None
+    return Response(data, media_type='application/octet-stream', headers={
+        'Content-Disposition': "attachment; filename*=UTF-8''" + quote(name, safe=''),
+        'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    })
+
+
+@router.delete('/originals/{file_id}')
+def remove_original(file_id: str, user=Depends(current_user)):
+    from app.saved_resumes import delete_saved_resume
+    enabled()
+    if os.getenv('RESUMEPILOT_ENABLE_SAVED_RESUMES') != '1':
+        raise HTTPException(503, 'Saved resumes disabled.')
+    if not delete_saved_resume(user['id'], file_id):
+        raise HTTPException(404, 'Original unavailable.')
+    return {'deleted': True}
