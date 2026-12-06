@@ -1,0 +1,3 @@
+# Offline retention maintenance
+
+Stop HTTP uploaders, workers and recovery processes before maintenance. Use a separate staging database first. `app.retention.retention_plan` lists eligible completed jobs for one owner, with a bounded limit. `purge_completed_history` requires explicit offline confirmation and removes completed history and linked archives. Do not run automatically. Preserve billing records. Temporary files, bulk upload manifests, backups, SQLite journals and provider-held data require separate retention procedures. Secure deletion is not a guarantee of physical erasure. Do not represent this as complete candidate-data deletion. Verify replay behavior and foreign-key cascades before production use.
