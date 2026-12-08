@@ -1,0 +1,3 @@
+# Docker staging
+Run docker compose -f compose.staging.yaml up --build -d, then open http://localhost:8080. This is local-only staging, not a public release. Stop with docker compose -f compose.staging.yaml down (do not add -v if retaining data).
+Verify the frontend uses relative /api URLs; inspect browser network requests. No OpenAI credentials or payment credentials are passed into containers. Bulk scheduling and paid workers remain disabled. The legacy Ollama path is not configured by this compose file. Before public exposure, configure TLS, encrypted storage, backups, request quotas, payment webhooks, worker supervision and the full recruiter workflow. Named volumes are persistent but not inherently encrypted. Do not use real candidate data in staging.

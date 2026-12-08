@@ -1,0 +1,29 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.deploy
+    environment:
+      RESUMEPILOT_DATABASE: /data/staging.sqlite
+      RESUMEPILOT_TEMP_STORAGE: /data/private
+      RESUMEPILOT_ENABLE_OPENAI: "0"
+      RESUMEPILOT_ENABLE_AI_WORKER: "0"
+      RESUMEPILOT_ENABLE_WORKER_LOOP: "0"
+      RESUMEPILOT_ENABLE_BULK_SCHEDULER: "0"
+      RESUMEPILOT_TEST_BYPASS_AUTH: "0"
+    volumes:
+      - staging_data:/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.deploy
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+volumes:
+  staging_data:
