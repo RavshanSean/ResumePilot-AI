@@ -1,3 +1,4 @@
+import BillingPanel from './BillingPanel';
 import SavedOriginals from './SavedOriginals';
 import SavedFolders from './SavedFolders';
 import SavedHistory from './SavedHistory';
@@ -190,6 +191,7 @@ export default function App({ token = '' }: { token?: string }) {
       {credits !== null && <p className="disclosure" role="status">
         Available AI analysis credits: <strong>{credits}</strong>
       </p>}
+      {token && <BillingPanel key={token} token={token}/>}
       <label className="job-label" htmlFor="requirements">Job requirements</label>
       <textarea id="requirements" maxLength={20000} disabled={busy} value={requirements} onChange={e => setRequirements(e.target.value)} placeholder="Describe the role, essential skills, and experience…"/>
       <div className="dropzone" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>

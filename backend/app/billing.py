@@ -86,6 +86,8 @@ def checkout(payload: CheckoutRequest, user=Depends(current_user)):
 
     origin = os.getenv("RESUMEPILOT_PUBLIC_ORIGIN", "")
     if not origin.startswith("https://") and origin not in (
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ):
@@ -293,9 +295,12 @@ async def webhook(
     if not test_mode_enabled():
         raise HTTPException(503, "Stripe test webhooks are disabled.")
 
-    body = await request.body()
-    if len(body) > 262144:
-        raise HTTPException(413, "Webhook payload too large.")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 262144:
+            raise HTTPException(413, "Webhook payload too large.")
+        body.extend(chunk)
+    body = bytes(body)
 
     verify_signature(
         body, stripe_signature, os.environ["STRIPE_WEBHOOK_SECRET"]
@@ -306,5 +311,10 @@ async def webhook(
     except (ValueError, UnicodeDecodeError):
         raise HTTPException(400, "Invalid webhook JSON.")
 
+    if not isinstance(event, dict) or event.get("livemode") is not False:
+        raise HTTPException(400, "Expected a test-mode event.")
+    data = event.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("object"), dict):
+        raise HTTPException(400, "Invalid webhook object.")
     applied = apply_paid_event(event)
     return {"received": True, "credits_granted": applied}

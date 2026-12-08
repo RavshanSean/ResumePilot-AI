@@ -1,0 +1,8 @@
+# Optional Stripe sandbox only. No live charges.
+services:
+  backend:
+    environment:
+      RESUMEPILOT_STRIPE_TEST_MODE: "1"
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?Set a Stripe test key privately}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?Set the test webhook secret privately}
+      RESUMEPILOT_PUBLIC_ORIGIN: http://localhost:8080
