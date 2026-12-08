@@ -74,6 +74,26 @@ export default function App({ token = '' }: { token?: string }) {
     }
   }
   const bulkEnabled = import.meta.env.VITE_ENABLE_BULK_UPLOAD === '1' && !!token;
+  useEffect(() => {
+    if (!bulkEnabled || !activeRun) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      if (!activeRun || controller.signal.aborted) return;
+      try {
+        const response = await fetch(`/api/bulk/sessions/${activeRun.id}/progress`, {
+          method: 'POST', headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
+          body: JSON.stringify({requirements: activeRun.requirements}), signal: controller.signal, cache: 'no-store',
+        });
+        if (!response.ok) throw new Error('Progress unavailable');
+        const result = await response.json();
+        if (!controller.signal.aborted) setBulkStatus(Object.entries(result.counts).map(([key, value]) => `${key}: ${value}`).join(' · '));
+      } catch { /* Manual progress remains available. */ }
+      if (!controller.signal.aborted) timer = setTimeout(poll, 5000);
+    }
+    timer = setTimeout(poll, 5000);
+    return () => { controller.abort(); clearTimeout(timer); };
+  }, [bulkEnabled, activeRun, token]);
   const selectionLimit = bulkEnabled ? BULK_LIMIT : MAX_FILES;
   const [credits, setCredits] = useState<number | null>(null);
 

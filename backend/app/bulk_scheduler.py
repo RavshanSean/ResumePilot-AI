@@ -22,7 +22,7 @@ def schedule_bulk(user_id, session_id, requirements):
         if replay is not None:
             continue
         try:
-            stage_job_inputs(user_id, rid, requirements, uploads)
+            stage_job_inputs(user_id, rid, requirements, uploads, ttl_seconds=86400)
         except BaseException:
             rollback_failed_submission(user_id, rid)
             raise

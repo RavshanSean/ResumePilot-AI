@@ -1,0 +1,14 @@
+# Local integration override. No paid worker starts automatically.
+services:
+  backend:
+    environment:
+      RESUMEPILOT_ENABLE_BULK_UPLOAD: "1"
+      RESUMEPILOT_ENABLE_BULK_SCHEDULER: "1"
+      RESUMEPILOT_ENABLE_LIBRARY: "1"
+      RESUMEPILOT_ENABLE_SAVED_RESUMES: "1"
+      RESUMEPILOT_ENABLE_POST_COMPLETION: "1"
+  frontend:
+    build:
+      args:
+        VITE_ENABLE_BULK_UPLOAD: "1"
+        VITE_ENABLE_LIBRARY: "1"

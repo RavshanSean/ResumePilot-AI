@@ -3,6 +3,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+ARG VITE_ENABLE_BULK_UPLOAD=0
+ARG VITE_ENABLE_LIBRARY=0
+ENV VITE_ENABLE_BULK_UPLOAD=$VITE_ENABLE_BULK_UPLOAD VITE_ENABLE_LIBRARY=$VITE_ENABLE_LIBRARY
 RUN npm run build
 FROM nginx:alpine
 COPY nginx.deploy.conf /etc/nginx/conf.d/default.conf
