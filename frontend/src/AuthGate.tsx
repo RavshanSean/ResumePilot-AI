@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Sparkles, LoaderCircle, FolderOpen,
   CreditCard, UserCircle, LogOut, ArrowLeft
@@ -22,11 +22,51 @@ export default function AuthGate() {
   const [verification, setVerification] = useState<boolean | null>(null);
   const [verificationMessage, setVerificationMessage] = useState('');
   const [session, setSession] = useState<Session | null>(null);
+  const [restoring, setRestoring] = useState(
+    typeof window !== 'undefined' && !route
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (route) return;
+
+    const controller = new AbortController();
+
+    async function restoreSession() {
+      try {
+        const response = await fetch('/api/auth/restore', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-ResumePilot-Browser': '1' },
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+
+        if (!response.ok) return;
+
+        const result = await response.json();
+
+        if (!controller.signal.aborted && result.access_token) {
+          setSession(result as Session);
+          setEmail(result.user?.email || '');
+          void checkVerification(result.access_token);
+        }
+      } catch {
+        // Failed restoration must not grant access.
+      } finally {
+        if (!controller.signal.aborted) {
+          setRestoring(false);
+        }
+      }
+    }
+
+    void restoreSession();
+    return () => controller.abort();
+  }, [route]);
 
   async function authenticate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +80,11 @@ export default function AuthGate() {
         register ? '/api/auth/register' : '/api/auth/login',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ResumePilot-Browser': '1',
+          },
           body: JSON.stringify({ email, password }),
         },
       );
@@ -124,6 +168,18 @@ export default function AuthGate() {
   }
 
   if (route) return <RecoveryPanel mode={route} />;
+
+  if (restoring) {
+    return <main className="auth-page">
+      <section className="auth-panel" role="status">
+        <div className="auth-logo">
+          <Sparkles size={28} aria-hidden="true"/>
+          <h1>ResumePilot <span>AI</span></h1>
+        </div>
+        <p>Restoring your workspace...</p>
+      </section>
+    </main>;
+  }
 
   if (session) {
     return <>

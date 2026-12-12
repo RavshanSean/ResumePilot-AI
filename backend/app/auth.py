@@ -10,12 +10,36 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/api/auth", tags=["accounts"])
 
 SESSION_SECONDS = 60 * 60 * 24
+SESSION_COOKIE = "resumepilot_session"
+
+
+def browser_session_requested(request: Request):
+    return request.headers.get("X-ResumePilot-Browser") == "1"
+
+
+def cookie_secure():
+    return os.getenv("RESUMEPILOT_COOKIE_SECURE", "1") != "0"
+
+
+def set_browser_session(response, request, session):
+    if browser_session_requested(request):
+        response.set_cookie(
+            key=SESSION_COOKIE,
+            value=session["access_token"],
+            max_age=SESSION_SECONDS,
+            httponly=True,
+            secure=cookie_secure(),
+            samesite="strict",
+            path="/api/auth",
+        )
+        response.headers["Cache-Control"] = "no-store"
+
 MAX_PASSWORD_BYTES = 1024
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 15 * 60
@@ -280,7 +304,7 @@ def current_user(authorization: str | None = Header(None)):
 
 
 @router.post("/register", status_code=201)
-def register(credentials: Credentials):
+def register(credentials: Credentials, request: Request, response: Response):
     email = normalized_email(credentials.email)
     user_id = secrets.token_hex(16)
     password_hash = hash_password(credentials.password)
@@ -296,6 +320,7 @@ def register(credentials: Credentials):
     except sqlite3.IntegrityError:
         raise HTTPException(409, "Account already exists.")
 
+    set_browser_session(response, request, session)
     return {
         "user": {"id": user_id, "email": email},
         **session,
@@ -303,7 +328,7 @@ def register(credentials: Credentials):
 
 
 @router.post("/login")
-def login(credentials: Credentials, request: Request):
+def login(credentials: Credentials, request: Request, response: Response):
     email = normalized_email(credentials.email)
     source = source_digest(request)
     now = int(time.time())
@@ -377,7 +402,28 @@ def login(credentials: Credentials, request: Request):
     if session is None:
         raise HTTPException(401, "Invalid email or password.")
 
+    set_browser_session(response, request, session)
     return session
+
+
+@router.post("/restore")
+def restore_browser_session(request: Request, response: Response):
+    if not browser_session_requested(request):
+        raise HTTPException(403, "Browser session request required.")
+
+    token = request.cookies.get(SESSION_COOKIE)
+
+    if not token:
+        raise HTTPException(401, "No active browser session.")
+
+    user = current_user("Bearer " + token)
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": user,
+    }
 
 
 @router.get("/me")
@@ -387,6 +433,7 @@ def me(user=Depends(current_user)):
 
 @router.post("/logout")
 def logout(
+    response: Response,
     authorization: str | None = Header(None),
     user=Depends(current_user),
 ):
@@ -398,6 +445,13 @@ def logout(
             (token_digest(token), user["id"]),
         )
 
+    response.delete_cookie(
+        SESSION_COOKIE,
+        path="/api/auth",
+        httponly=True,
+        secure=cookie_secure(),
+        samesite="strict",
+    )
     return {"success": True}
 
 
