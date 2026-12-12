@@ -63,6 +63,8 @@ app = FastAPI(
 from app.security_headers import SecurityHeaders
 app.add_middleware(SecurityHeaders)
 app.include_router(auth_router)
+from app.support import router as support_router
+app.include_router(support_router)
 app.include_router(recovery_router)
 app.include_router(credits_router)
 app.include_router(billing_router)

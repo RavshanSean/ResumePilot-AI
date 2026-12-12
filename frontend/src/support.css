@@ -1,0 +1,154 @@
+
+.pilot-support {
+  width: 100%;
+}
+
+.pilot-support h1 {
+  font-size: 28px;
+  letter-spacing: -0.8px;
+  margin: 0 0 16px;
+  color: #e2e8f0;
+}
+
+.pilot-support-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 26px;
+  margin-top: 30px;
+  background: #111c2c;
+  border: 1px solid #26374b;
+  border-radius: 14px;
+}
+
+.pilot-support-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: #81b4ff;
+}
+
+.pilot-support-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  color: #e2e8f0;
+}
+
+.pilot-support-card label {
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 5px;
+}
+
+.pilot-support-card input,
+.pilot-support-card select,
+.pilot-support-card textarea {
+  box-sizing: border-box;
+  width: 100%;
+  background: #0b1423;
+  border: 1px solid #304159;
+  border-radius: 8px;
+  padding: 13px 14px;
+  color: #e2e8f0;
+  font: inherit;
+  outline: none;
+  color-scheme: dark;
+}
+
+.pilot-support-card input:focus,
+.pilot-support-card select:focus,
+.pilot-support-card textarea:focus {
+  border-color: #81b4ff;
+  box-shadow: 0 0 0 3px rgba(129, 180, 255, 0.1);
+}
+
+.pilot-support-card textarea {
+  min-height: 150px;
+  resize: vertical;
+}
+
+.pilot-support-card input::placeholder,
+.pilot-support-card textarea::placeholder {
+  color: #71829a;
+}
+
+.pilot-support-counter {
+  text-align: right;
+  color: #8293ab;
+  font-size: 12px;
+}
+
+.pilot-support-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #81b4ff;
+  margin: 5px 0;
+}
+
+.pilot-support-privacy svg {
+  flex-shrink: 0;
+}
+
+.pilot-support-privacy p {
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.pilot-support-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 14px;
+  background: #2563eb;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pilot-support-submit:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.pilot-support-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pilot-support-notice,
+.pilot-support-success,
+.pilot-support-error {
+  margin: 0;
+  font-size: 13px;
+}
+
+.pilot-support-notice {
+  color: #94a3b8;
+}
+
+.pilot-support-success {
+  color: #86efac;
+}
+
+.pilot-support-error {
+  color: #fca5a5;
+}
+
+@media (max-width: 600px) {
+  .pilot-support-card {
+    padding: 18px;
+  }
+
+  .pilot-support h1 {
+    font-size: 24px;
+  }
+}

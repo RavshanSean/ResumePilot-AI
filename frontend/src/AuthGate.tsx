@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import {
   Sparkles, LoaderCircle, FolderOpen,
-  CreditCard, UserCircle, LogOut, ArrowLeft
+  CreditCard, UserCircle, LogOut, ArrowLeft, Headset
 } from 'lucide-react';
 import MyFiles from './MyFiles';
 import BillingPanel from './BillingPanel';
+import SupportPanel from './SupportPanel';
 import App from './App';
 import './auth.css';
 import RecoveryPanel, { recoveryRoute } from './RecoveryPanel';
@@ -18,7 +19,7 @@ type Session = {
 export default function AuthGate() {
   const route = typeof window === 'undefined'
     ? null : recoveryRoute(window.location.pathname);
-  const [page, setPage] = useState<'workspace' | 'files' | 'billing'>('workspace');
+  const [page, setPage] = useState<'workspace' | 'files' | 'billing' | 'support'>('workspace');
   const [verification, setVerification] = useState<boolean | null>(null);
   const [verificationMessage, setVerificationMessage] = useState('');
   const [session, setSession] = useState<Session | null>(null);
@@ -215,6 +216,16 @@ export default function AuthGate() {
             </button>
           }
 
+          <button
+            className="pilot-nav-icon"
+            title="Customer Support"
+            aria-label="Customer Support"
+            aria-current={page === 'support' ? 'page' : undefined}
+            onClick={() => setPage('support')}
+          >
+            <Headset size={23} aria-hidden="true"/>
+          </button>
+
           <details className="pilot-account">
             <summary aria-label="Account">
               <UserCircle size={24} aria-hidden="true"/>
@@ -262,6 +273,10 @@ export default function AuthGate() {
 
           {page === 'files' &&
             <MyFiles token={session.access_token}/>
+          }
+
+          {page === 'support' &&
+            <SupportPanel token={session.access_token}/>
           }
 
           {page === 'billing' &&

@@ -3,6 +3,10 @@ services:
   backend:
     environment:
       RESUMEPILOT_COOKIE_SECURE: "0"
+      EMAILJS_PRIVATE_KEY: ${EMAILJS_PRIVATE_KEY:-}
+      EMAILJS_PUBLIC_KEY: "0G_UBdQK81GB8uSkm"
+      EMAILJS_SERVICE_ID: "service_xkv09di"
+      EMAILJS_TEMPLATE_ID: "template_7gz5imp"
       RESUMEPILOT_ENABLE_BULK_UPLOAD: "1"
       RESUMEPILOT_ENABLE_BULK_SCHEDULER: "1"
       RESUMEPILOT_ENABLE_LIBRARY: "1"
@@ -13,3 +17,4 @@ services:
       args:
         VITE_ENABLE_BULK_UPLOAD: "1"
         VITE_ENABLE_LIBRARY: "1"
+        VITE_ENABLE_SUPPORT: "1"
