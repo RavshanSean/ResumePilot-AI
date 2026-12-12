@@ -36,6 +36,8 @@ import os
 @asynccontextmanager
 async def lifespan(app):
     initialize_database()
+    from app.audience import initialize_audience
+    initialize_audience()
     initialize_email_verification()
     initialize_recovery()
     cleanup_expired_tokens()
@@ -65,6 +67,8 @@ app.add_middleware(SecurityHeaders)
 from app.diagnostics import DiagnosticsMiddleware, capture
 app.add_middleware(DiagnosticsMiddleware)
 app.include_router(auth_router)
+from app.audience import router as audience_router
+app.include_router(audience_router)
 from app.support import router as support_router
 app.include_router(support_router)
 app.include_router(recovery_router)
