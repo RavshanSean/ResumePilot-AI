@@ -59,3 +59,215 @@ select{width:100%;display:block;margin-top:7px;border:1px solid #344c70;backgrou
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}button{transition:none}}
 @media(max-width:640px){.workspace{padding:30px 16px}.brand{margin-bottom:28px}h1{font-size:25px}.inputs{padding:19px;border-radius:14px}textarea{min-height:230px;padding:14px;font-size:13px}.results{grid-template-columns:1fr;gap:16px;margin-top:20px}.dropzone{padding:24px 10px}.dropzone p{font-size:11px}.review-note{padding:0 8px}}
+
+/* ResumePilot final navigation */
+
+[hidden] {
+    display: none !important;
+}
+
+.pilot-navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 14px 28px;
+    background: #111c30;
+    border-bottom: 1px solid #25344d;
+}
+
+.pilot-nav-brand {
+    background: transparent;
+    border: 0;
+    color: #e4eaf5;
+    font-size: 17px;
+    white-space: nowrap;
+}
+
+.pilot-nav-brand svg,
+.pilot-nav-brand span {
+    color: #7facff;
+}
+
+.pilot-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.pilot-buy {
+    background: #153b2d;
+    border: 1px solid #397e59;
+    color: #a2efc1;
+    border-radius: 9px;
+    padding: 11px 17px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pilot-nav-icon {
+    background: transparent;
+    border: 0;
+    color: #a9c5ec;
+    padding: 8px;
+    border-radius: 8px;
+}
+
+.pilot-nav-icon:hover,
+.pilot-nav-icon[aria-current="page"] {
+    background: #1a2a44;
+}
+
+.pilot-account {
+    position: relative;
+}
+
+.pilot-account > summary {
+    display: flex;
+    align-items: center;
+    list-style: none;
+    padding: 8px;
+    color: #a9c5ec;
+}
+
+.pilot-account > summary::-webkit-details-marker {
+    display: none;
+}
+
+.pilot-account-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 12px);
+    right: 0;
+    width: min(280px, 80vw);
+    display: grid;
+    gap: 14px;
+    padding: 18px;
+    background: #111c30;
+    border: 1px solid #354b6d;
+    border-radius: 12px;
+    box-shadow: 0 12px 30px #0005;
+    font-size: 12px;
+}
+
+.pilot-account-email {
+    overflow-wrap: anywhere;
+    color: #b0c0d9;
+}
+
+.pilot-account-menu button {
+    background: #1a2a44;
+    border: 1px solid #354b6d;
+    color: #d0def4;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.results-title {
+    grid-column: 1 / -1;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.pilot-back {
+    margin-bottom: 30px;
+}
+
+.pilot-library-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pilot-library-heading svg {
+    color: #83b1ff;
+}
+
+.pilot-description {
+    color: #91a4c2;
+    line-height: 1.7;
+    margin: 12px 0 28px;
+}
+
+.pilot-library-tabs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #25344d;
+    padding-bottom: 14px;
+    margin-bottom: 30px;
+}
+
+.pilot-library-tabs button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #91a4c2;
+    border-radius: 8px;
+    padding: 11px 16px;
+    font-weight: 500;
+}
+
+.pilot-library-tabs button[aria-pressed="true"] {
+    background: #1a2a44;
+    border-color: #354b6d;
+    color: #dce7f8;
+}
+
+.pilot-library-content > section > h2 {
+    margin-bottom: 18px;
+}
+
+.pilot-library-content .disclosure {
+    text-align: left;
+}
+
+.pilot-library-content .result-category > button {
+    margin: 16px 20px 0;
+}
+
+.pilot-billing details {
+    background: #111c30;
+    border: 1px solid #25344d;
+    border-radius: 14px;
+    padding: 24px;
+}
+
+.pilot-billing details > summary {
+    font-size: 16px;
+    font-weight: 600;
+    color: #90e0b3;
+}
+
+.pilot-billing details > button {
+    margin: 12px 10px 0 0;
+    padding: 14px 20px;
+    font-size: 14px;
+}
+
+@media (max-width: 640px) {
+    .pilot-navbar {
+        padding: 12px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .pilot-nav-actions {
+        gap: 8px;
+    }
+
+    .pilot-nav-brand {
+        font-size: 14px;
+    }
+
+    .pilot-buy {
+        padding: 9px 12px;
+        font-size: 12px;
+    }
+
+    .pilot-library-tabs button {
+        padding: 10px 12px;
+        font-size: 12px;
+    }
+}
+

@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { Sparkles, LoaderCircle } from 'lucide-react';
+import {
+  Sparkles, LoaderCircle, FolderOpen,
+  CreditCard, UserCircle, LogOut, ArrowLeft
+} from 'lucide-react';
+import MyFiles from './MyFiles';
+import BillingPanel from './BillingPanel';
 import App from './App';
 import './auth.css';
 import RecoveryPanel, { recoveryRoute } from './RecoveryPanel';
@@ -13,6 +18,7 @@ type Session = {
 export default function AuthGate() {
   const route = typeof window === 'undefined'
     ? null : recoveryRoute(window.location.pathname);
+  const [page, setPage] = useState<'workspace' | 'files' | 'billing'>('workspace');
   const [verification, setVerification] = useState<boolean | null>(null);
   const [verificationMessage, setVerificationMessage] = useState('');
   const [session, setSession] = useState<Session | null>(null);
@@ -99,6 +105,7 @@ export default function AuthGate() {
   async function logout() {
     const token = session?.access_token;
     // Immediately discard the local credential.
+    setPage('workspace');
     setSession(null);
     setVerification(null);
     setVerificationMessage('');
@@ -120,17 +127,99 @@ export default function AuthGate() {
 
   if (session) {
     return <>
-      <div className="auth-session-bar">
-        <span>Signed in as {session.user?.email || email}</span>
-        {verification === false && <button type="button"
-          onClick={() => void requestVerification()}>
-          Verify email
-        </button>}
-        {verification === true && <span>Email verified</span>}
-        {verificationMessage && <span role="status">{verificationMessage}</span>}
-        <button type="button" onClick={logout}>Log out</button>
+      <nav className="pilot-navbar" aria-label="Main navigation">
+        <button
+          className="pilot-nav-brand"
+          onClick={() => setPage('workspace')}
+          aria-label="ResumePilot AI workspace"
+        >
+          <Sparkles size={22} aria-hidden="true"/>
+          <strong>ResumePilot <span>AI</span></strong>
+        </button>
+
+        <div className="pilot-nav-actions">
+          <button
+            className="pilot-buy"
+            onClick={() => setPage('billing')}
+            aria-current={page === 'billing' ? 'page' : undefined}
+          >
+            <CreditCard size={17} aria-hidden="true"/>
+            Buy Credits
+          </button>
+
+          {import.meta.env.VITE_ENABLE_LIBRARY === '1' &&
+            <button
+              className="pilot-nav-icon"
+              title="My Files"
+              aria-label="My Files"
+              aria-current={page === 'files' ? 'page' : undefined}
+              onClick={() => setPage('files')}
+            >
+              <FolderOpen size={23} aria-hidden="true"/>
+            </button>
+          }
+
+          <details className="pilot-account">
+            <summary aria-label="Account">
+              <UserCircle size={24} aria-hidden="true"/>
+            </summary>
+            <div className="pilot-account-menu">
+              <span className="pilot-account-email">
+                Signed in as {session.user?.email || email}
+              </span>
+              {verification === false &&
+                <button onClick={() => void requestVerification()}>
+                  Verify email
+                </button>
+              }
+              {verification === true && <span>Email verified</span>}
+              {verificationMessage &&
+                <span role="status">{verificationMessage}</span>
+              }
+            </div>
+          </details>
+
+          <button
+            className="pilot-nav-icon"
+            onClick={logout}
+            title="Log out"
+            aria-label="Log out"
+          >
+            <LogOut size={21} aria-hidden="true"/>
+          </button>
+        </div>
+      </nav>
+
+      <div hidden={page !== 'workspace'}>
+        <App token={session.access_token}/>
       </div>
-      <App token={session.access_token} />
+
+      {page !== 'workspace' &&
+        <main className="workspace pilot-subpage">
+          <button
+            className="secondary pilot-back"
+            onClick={() => setPage('workspace')}
+          >
+            <ArrowLeft size={16} aria-hidden="true"/>
+            Back to workspace
+          </button>
+
+          {page === 'files' &&
+            <MyFiles token={session.access_token}/>
+          }
+
+          {page === 'billing' &&
+            <section className="pilot-billing">
+              <h1>Buy Credits</h1>
+              <p className="pilot-description">
+                Purchase analysis credits when you need them.
+                No monthly subscription.
+              </p>
+              <BillingPanel token={session.access_token}/>
+            </section>
+          }
+        </main>
+      }
     </>;
   }
 

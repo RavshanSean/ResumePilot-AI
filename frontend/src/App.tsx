@@ -1,7 +1,3 @@
-import BillingPanel from './BillingPanel';
-import SavedOriginals from './SavedOriginals';
-import SavedFolders from './SavedFolders';
-import SavedHistory from './SavedHistory';
 import { useEffect, useRef, useState } from 'react';
 import { FileText, FolderOpen, LoaderCircle, Sparkles, UploadCloud, X } from 'lucide-react';
 import { fileError } from './files';
@@ -191,7 +187,6 @@ export default function App({ token = '' }: { token?: string }) {
       {credits !== null && <p className="disclosure" role="status">
         Available AI analysis credits: <strong>{credits}</strong>
       </p>}
-      {token && <BillingPanel key={token} token={token}/>}
       <label className="job-label" htmlFor="requirements">Job requirements</label>
       <textarea id="requirements" maxLength={20000} disabled={busy} value={requirements} onChange={e => setRequirements(e.target.value)} placeholder="Describe the role, essential skills, and experience…"/>
       <div className="dropzone" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addFiles(e.dataTransfer.files); }}>
@@ -218,15 +213,13 @@ export default function App({ token = '' }: { token?: string }) {
       {!!errors.length && <div className="errors" role="alert">{errors.map((error, i) => <p key={i}>{error}</p>)}</div>}
     </section>
     <section className="results" aria-label="Resume review results" aria-busy={busy}>
+      <h2 className="results-title">Current analysis results</h2>
       {(['Review First', 'Needs Review'] as const).map(category => <section className={`result-category ${category === 'Review First' ? 'green' : 'red'}`} key={category} aria-label={category}>
         <h2><span className="category-dot"/>{category}</h2>
         {candidates.filter(candidate => candidate.category === category).map(candidate => <CandidateCard key={candidate.id} candidate={candidate} onChange={changes => setCandidates(current => updateReview(current, candidate.id, changes))}/>)}
         {!candidates.some(candidate => candidate.category === category) && <p className="empty">{category === 'Review First' ? 'Candidates with evidence supporting every essential requirement appear here.' : 'Candidates requiring further review appear here.'}</p>}
       </section>)}
     </section>
-    {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedHistory key={token} token={token}/>}
-    {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedFolders key={token} token={token}/>}
-    {token && import.meta.env.VITE_ENABLE_LIBRARY === '1' && <SavedOriginals key={token} token={token}/>}
     <p className="review-note">AI suggests review priorities. You control all decisions. No automatic rejections. Unsaved local reviews reset on reload.</p>
   </main>;
 }

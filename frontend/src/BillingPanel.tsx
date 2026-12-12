@@ -26,7 +26,7 @@ export default function BillingPanel({token}: {token: string}) {
     } catch {setError('Checkout unavailable. No credits have been granted.');}
     finally {setBusy(false);}
   }
-  return <details><summary>Buy analysis credits (test mode)</summary>
+  return <details open><summary>Buy analysis credits (test mode)</summary>
     <p className="hint">Test payments only. Prices are provisional. Credits are granted after verified payment.</p>
     {packages.map(p => <button className="secondary" key={p.id} disabled={!enabled || busy} onClick={() => void buy(p.id)}>{p.credits} credits · ${(p.cents / 100).toFixed(2)}</button>)}
     {error && <p role="alert">{error}</p>}
