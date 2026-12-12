@@ -13,6 +13,7 @@ import asyncio
 from typing import Any
 
 import httpx
+from app.operational_metrics import record
 
 logger = logging.getLogger(__name__)
 
@@ -238,6 +239,7 @@ async def match_resume(
             "messages": messages,
         }
 
+    record("ai", "attempt", AI_PROVIDER)
     try:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(
@@ -260,6 +262,10 @@ async def match_resume(
             response.raise_for_status()
 
         data = response.json()
+        usage = data.get("usage") if isinstance(data, dict) else None
+        if AI_PROVIDER == "ollama" and isinstance(data, dict):
+            usage = {"prompt_tokens": data.get("prompt_eval_count"), "completion_tokens": data.get("eval_count")}
+        record("ai", "response", AI_PROVIDER, usage)
 
         if AI_PROVIDER == "openai":
             content = data["choices"][0]["message"]["content"]
@@ -271,9 +277,15 @@ async def match_resume(
         if not isinstance(parsed, dict):
             raise MatchingError("AI returned an invalid response.")
 
-        return _normalize_result(parsed, essential, resume_text)
+        result = _normalize_result(parsed, essential, resume_text)
+        record("ai", "success", AI_PROVIDER)
+        return result
 
+    except MatchingError:
+        record("ai", "failed", AI_PROVIDER)
+        raise
     except httpx.HTTPError as exc:
+        record("ai", "failed", AI_PROVIDER)
         logger.warning(
             "AI provider request failed: provider=%s error_type=%s",
             AI_PROVIDER,
@@ -284,6 +296,7 @@ async def match_resume(
         ) from exc
 
     except (ValueError, KeyError, TypeError, IndexError) as exc:
+        record("ai", "failed", AI_PROVIDER)
         logger.warning(
             "AI response invalid: provider=%s error_type=%s",
             AI_PROVIDER,

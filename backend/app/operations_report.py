@@ -5,6 +5,7 @@ import sqlite3
 import time
 from pathlib import Path
 from app.auth import database_path
+from app.operational_metrics import summarize
 
 
 def report(db, now):
@@ -15,8 +16,10 @@ def report(db, now):
         return dict(db.execute(f"SELECT {field}, COUNT(*) FROM {table} GROUP BY {field}"))
 
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    metrics = summarize(db, now)
     return {
         "generated_at_unix": now,
+        "operational_metrics": metrics,
         "registered_users": scalar("SELECT COUNT(*) FROM users"),
         "verified_users": scalar("SELECT COUNT(*) FROM users WHERE email_verified=1"),
         "active_sessions": scalar("SELECT COUNT(*) FROM sessions WHERE expires_at>?", (now,)),
@@ -31,10 +34,10 @@ def report(db, now):
         "support_attempts_last_31_days": scalar("SELECT COUNT(*) FROM support_attempts WHERE created_at>=?", (now-31*86400,)) if "support_attempts" in tables else 0,
         "billing_order_count": scalar("SELECT COUNT(*) FROM billing_orders"),
         "billing_event_count": scalar("SELECT COUNT(*) FROM billing_events"),
-        "ai_token_usage": None,
+        "ai_token_usage": metrics["ai_token_usage"],
         "ai_cost": None,
         "verified_revenue": None,
-        "support_delivery_success_count": None,
+        "support_delivery_success_count": metrics["support_delivery_success_count"],
     }
 
 

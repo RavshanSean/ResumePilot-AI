@@ -2,6 +2,7 @@
 import json
 import os
 import urllib.request
+from app.operational_metrics import record
 
 
 class ProviderError(RuntimeError):
@@ -26,13 +27,21 @@ def analyze_json(requirements, resume_text, *, transport=None):
         if transport is None:
             from app.provider_budget import reserve_provider_attempt
             reserve_provider_attempt()
+            record("ai", "attempt", "openai")
         with (transport or urllib.request.urlopen)(request, timeout=30) as response:
             raw = response.read(1000001)
         if len(raw) > 1000000:
             raise ValueError('Oversized response')
-        result = json.loads(json.loads(raw)['choices'][0]['message']['content'])
+        data = json.loads(raw)
+        if transport is None:
+            record('ai', 'response', 'openai', data.get('usage'))
+        result = json.loads(data['choices'][0]['message']['content'])
         if not isinstance(result, dict):
             raise ValueError('Expected object')
+        if transport is None:
+            record("ai", "success", "openai")
         return result
     except Exception:
+        if transport is None:
+            record("ai", "failed", "openai")
         raise ProviderError('OpenAI analysis failed.') from None
