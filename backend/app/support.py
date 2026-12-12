@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import current_user, database_path
 from app.operational_metrics import record
+from app.diagnostics import capture
 
 router = APIRouter(prefix="/api/support", tags=["support"])
 
@@ -141,7 +142,8 @@ def submit_support(
 
     try:
         deliver_email(payload)
-    except Exception:
+    except Exception as exc:
+        capture(exc, "support_delivery")
         record("support", "failed")
         raise HTTPException(
             502, "Unable to deliver support request."

@@ -300,6 +300,8 @@ def current_user(authorization: str | None = Header(None)):
     if row is None:
         raise HTTPException(401, "Invalid or expired session.")
 
+    from app.diagnostics import identify
+    identify(row["id"])
     return {"id": row["id"], "email": row["email"]}
 
 
@@ -320,6 +322,8 @@ def register(credentials: Credentials, request: Request, response: Response):
     except sqlite3.IntegrityError:
         raise HTTPException(409, "Account already exists.")
 
+    from app.diagnostics import identify
+    identify(user_id)
     set_browser_session(response, request, session)
     return {
         "user": {"id": user_id, "email": email},
@@ -380,6 +384,8 @@ def login(credentials: Credentials, request: Request, response: Response):
                 # a successful login must not erase abuse
                 # against unrelated email addresses.
                 session = issue_session(db, row["id"])
+                from app.diagnostics import identify
+                identify(row["id"])
             else:
                 record_failure(
                     db, "auth_login_attempts", "email",

@@ -62,6 +62,8 @@ app = FastAPI(
 )
 from app.security_headers import SecurityHeaders
 app.add_middleware(SecurityHeaders)
+from app.diagnostics import DiagnosticsMiddleware, capture
+app.add_middleware(DiagnosticsMiddleware)
 app.include_router(auth_router)
 from app.support import router as support_router
 app.include_router(support_router)
@@ -275,7 +277,8 @@ async def analyze(
                     finish(user["id"], credit_request, True)
                     reserved = False
 
-            except MatchingError:
+            except MatchingError as exc:
+                capture(exc, "matcher")
                 if reserved:
                     finish(user["id"], credit_request, False)
                     reserved = False
@@ -307,6 +310,7 @@ async def analyze(
             raise
 
         except ValueError as exc:
+            capture(exc, "resume_parser")
             if locals().get("reserved", False):
                 finish(user["id"], credit_request, False)
                 reserved = False
@@ -316,6 +320,7 @@ async def analyze(
             })
 
         except Exception as exc:
+            capture(exc, "resume_processing")
             if locals().get("reserved", False):
                 finish(user["id"], credit_request, False)
                 reserved = False

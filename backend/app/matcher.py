@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 from app.operational_metrics import record
+from app.diagnostics import capture
 
 logger = logging.getLogger(__name__)
 
@@ -281,10 +282,12 @@ async def match_resume(
         record("ai", "success", AI_PROVIDER)
         return result
 
-    except MatchingError:
+    except MatchingError as exc:
+        capture(exc, "matcher")
         record("ai", "failed", AI_PROVIDER)
         raise
     except httpx.HTTPError as exc:
+        capture(exc, "ai_transport")
         record("ai", "failed", AI_PROVIDER)
         logger.warning(
             "AI provider request failed: provider=%s error_type=%s",
@@ -296,6 +299,7 @@ async def match_resume(
         ) from exc
 
     except (ValueError, KeyError, TypeError, IndexError) as exc:
+        capture(exc, "ai_response")
         record("ai", "failed", AI_PROVIDER)
         logger.warning(
             "AI response invalid: provider=%s error_type=%s",
