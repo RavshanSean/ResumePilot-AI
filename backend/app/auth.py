@@ -259,6 +259,8 @@ def token_digest(token):
 
 
 def issue_session(db, user_id):
+    if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_suspensions'").fetchone() and db.execute('SELECT 1 FROM admin_suspensions WHERE user_id=?',(user_id,)).fetchone():
+        raise HTTPException(403, "Account suspended.")
     token = secrets.token_urlsafe(32)
     expires_at = int(time.time()) + SESSION_SECONDS
 
