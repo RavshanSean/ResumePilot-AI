@@ -19,7 +19,7 @@ FORBIDDEN_PARTS = (
 FORBIDDEN_FOLDERS = ('activex', 'embeddings')
 
 
-def validate_resume_upload(filename: str, data: bytes) -> None:
+def _validate_structure(filename: str, data: bytes) -> None:
     if (not isinstance(filename, str) or not filename or len(filename) > 255
             or '\x00' in filename or '/' in filename or '\\' in filename
             or filename in {'.', '..'}):
@@ -75,3 +75,9 @@ def validate_resume_upload(filename: str, data: bytes) -> None:
                 raise ValueError('DOCX is missing required document parts.')
     except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, OverflowError) as exc:
         raise ValueError('Invalid DOCX archive.') from exc
+
+
+def validate_resume_upload(filename: str, data: bytes) -> None:
+    _validate_structure(filename, data)
+    from app.malware_scanner import scan_resume
+    scan_resume(data)

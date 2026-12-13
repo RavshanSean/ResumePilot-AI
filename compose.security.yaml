@@ -1,0 +1,11 @@
+services:
+  backend:
+    environment:
+      RESUMEPILOT_MALWARE_SCAN: required
+    networks:
+      - default
+      - security
+networks:
+  security:
+    external: true
+    name: resumepilot-security
