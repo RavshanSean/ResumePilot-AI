@@ -1,7 +1,7 @@
 import os, socket, struct, json, time
 from pathlib import Path
 
-def remote_extract(filename,data,worker=False):
+def _remote_extract(filename,data,worker=False):
     from app.upload_security import validate_resume_upload
     validate_resume_upload(filename,data)
     if os.getenv('RESUMEPILOT_PARSER_MODE')=='test' and os.getenv('PYTEST_CURRENT_TEST'):
@@ -33,3 +33,19 @@ def remote_extract(filename,data,worker=False):
             return text
     except (OSError,ValueError,AttributeError):
         raise ValueError('Unable to read this document. Secure parser unavailable or document invalid.') from None
+
+
+def remote_extract(*args, **kwargs):
+    from app.operational_metrics import record
+    try:
+        result = _remote_extract(*args, **kwargs)
+    except ValueError as exc:
+        outcome = {
+            "Document rejected by malware protection.": "blocked",
+            "Document security signatures are outdated.": "stale_signatures",
+            "Document security scan unavailable. Try again later.": "unavailable",
+        }.get(str(exc), "failed")
+        record("document_parser", outcome)
+        raise
+    record("document_parser", "success")
+    return result
