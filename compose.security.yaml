@@ -1,4 +1,20 @@
 services:
+  clamav:
+    image: clamav/clamav:stable
+    platform: linux/amd64
+    restart: unless-stopped
+    mem_limit: 4g
+    cpus: 2
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./security/clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - clamav_signatures:/var/lib/clamav
+    networks:
+      scanner_updates:
+      security:
+        aliases:
+          - resumepilot-clamav
   backend:
     environment:
       RESUMEPILOT_MALWARE_SCAN: required
@@ -6,6 +22,11 @@ services:
       - default
       - security
 networks:
+  scanner_updates:
+    driver: bridge
   security:
     external: true
     name: resumepilot-security
+
+volumes:
+  clamav_signatures:
