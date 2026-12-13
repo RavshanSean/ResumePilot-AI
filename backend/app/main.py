@@ -64,6 +64,9 @@ app = FastAPI(
 )
 from app.security_headers import SecurityHeaders
 app.add_middleware(SecurityHeaders)
+from app.api_protection import APIProtection
+app.add_middleware(APIProtection)
+
 from app.diagnostics import DiagnosticsMiddleware, capture
 app.add_middleware(DiagnosticsMiddleware)
 app.include_router(auth_router)
