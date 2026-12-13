@@ -54,6 +54,9 @@ async def chunk(session_id: str, index: int, files: list[UploadFile] = File(...)
                 raise HTTPException(413, 'Chunk size exceeded.')
             uploads.append((f.filename or '', data))
         try:
+            from app.upload_security import validate_resume_upload
+            for name, data in uploads:
+                await run_in_threadpool(validate_resume_upload, name, data)
             ids = await run_in_threadpool(store_chunk, user['id'], session_id, index, uploads)
         except LookupError:
             raise HTTPException(404, 'Session unavailable.') from None

@@ -8,6 +8,8 @@ from app.ai_worker import process_one
 
 
 def extract_text(filename, data):
+    from app.upload_security import validate_resume_upload
+    validate_resume_upload(filename, data)
     if not isinstance(data, bytes) or not 0 < len(data) <= 10 * 1024 * 1024:
         raise ValueError('Invalid resume size.')
     suffix = Path(filename).suffix.lower()

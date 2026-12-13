@@ -58,6 +58,12 @@ async def submit_job(
         for file in files:
             await file.close()
     validate_submission(request_id, requirements, uploads)
+    from app.upload_security import validate_resume_upload
+    try:
+        for name, data in uploads:
+            validate_resume_upload(name, data)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
     user_id = user['id']
     fingerprint = fingerprint_batch(requirements, uploads)
     # Existing request IDs never reserve a second time. Completed synchronous
