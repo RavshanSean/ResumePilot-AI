@@ -6,6 +6,37 @@ import time
 from pathlib import Path
 
 
+def security_signals(db, now):
+    from datetime import datetime, timezone
+    alerts=[]
+    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if 'operational_events' in tables:
+        for outcome,label in [('unavailable','Recent antivirus availability failure'),('stale_signatures','Recent outdated antivirus signatures'),('blocked','Recent malware protection rejection')]:
+            if db.execute("SELECT 1 FROM operational_events WHERE kind='malware_scan' AND outcome=? AND created_at BETWEEN ? AND ? LIMIT 1",(outcome,now-900,now)).fetchone():
+                alerts.append(label)
+    if 'request_diagnostics' in tables:
+        count=db.execute("SELECT count(*) FROM request_diagnostics WHERE route='/api/auth/login' AND status IN (401,403,429) AND created_at BETWEEN ? AND ?",(now-300,now)).fetchone()[0]
+        if count>=10: alerts.append('Login denial threshold exceeded')
+    for table in ('auth_login_attempts','auth_source_attempts'):
+        if table in tables and db.execute('SELECT 1 FROM '+table+' WHERE locked_until>? LIMIT 1',(now,)).fetchone():
+            alerts.append('Active authentication lockout: '+table)
+    day=datetime.fromtimestamp(now,timezone.utc).date().isoformat()
+    def limit(name):
+        raw=os.getenv(name,'')
+        return int(raw) if raw.isascii() and raw.isdecimal() and len(raw)<=12 and int(raw)>0 else None
+    charge=limit('RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD')
+    if 'paid_ai_reservations' in tables and charge:
+        for label,sql,arg,key in [('Daily','day=?',day,'RESUMEPILOT_OPENAI_DAILY_MICROUSD'),('Monthly','substr(day,1,7)=?',day[:7],'RESUMEPILOT_OPENAI_MONTHLY_MICROUSD')]:
+            cap=limit(key)
+            spent=db.execute('SELECT coalesce(sum(reserved_microusd),0) FROM paid_ai_reservations WHERE '+sql,(arg,)).fetchone()[0]
+            if cap and spent+charge>cap: alerts.append(label+' paid AI reservation ceiling reached')
+    cap=limit('RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT')
+    if cap and 'provider_daily_attempts' in tables:
+        row=db.execute('SELECT attempts FROM provider_daily_attempts WHERE day=?',(day,)).fetchone()
+        if row and row[0]>=cap: alerts.append('Daily AI request ceiling reached')
+    return alerts
+
+
 def check(path, now):
     alerts = []
     try:
@@ -23,6 +54,12 @@ def check(path, now):
             alerts.append('No recent local backup within seven hours')
     except OSError:
         alerts.append('Storage monitoring unavailable')
+    try:
+        with sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True, timeout=3) as db:
+            db.execute('PRAGMA query_only=ON')
+            alerts.extend(security_signals(db, now))
+    except sqlite3.Error:
+        alerts.append('Security signal monitoring unavailable')
     return alerts
 
 
