@@ -1,0 +1,21 @@
+services:
+  backend:
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 64
+    security_opt:
+      - no-new-privileges:true
+
+  clamav:
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
