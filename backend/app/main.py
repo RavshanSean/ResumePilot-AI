@@ -123,70 +123,8 @@ MAX_PDF_PAGES = 100
 
 
 def parse_resume(filename: str, data: bytes) -> str:
-    """Extract readable text from a PDF or DOCX resume."""
-    from app.upload_security import validate_resume_upload
-    validate_resume_upload(filename, data)
-
-    extension = Path(filename).suffix.lower()
-
-    if extension not in {".pdf", ".docx"}:
-        raise ValueError("Only PDF and DOCX files are supported.")
-
-    if not data or len(data) > MAX_SIZE:
-        raise ValueError(
-            "Files must be nonempty and no larger than 10 MB."
-        )
-
-    try:
-        if extension == ".pdf":
-            with pymupdf.open(stream=data, filetype="pdf") as document:
-                if document.needs_pass:
-                    raise ValueError("Password-protected PDFs are not supported.")
-                if len(document) > MAX_PDF_PAGES:
-                    raise ValueError("PDF has too many pages (maximum 100).")
-                chunks = []
-                total = 0
-                for page in document:
-                    text = page.get_text()
-                    total += len(text) + 1
-                    if total > MAX_EXTRACTED_CHARS:
-                        raise ValueError("Resume text exceeds the 100,000-character limit.")
-                    chunks.append(text)
-                result = "\n".join(chunks)
-        else:
-            document = Document(io.BytesIO(data))
-            chunks = []
-            total = 0
-            # Do not accumulate unbounded extracted text from compressed DOCX files.
-            for paragraph in document.paragraphs:
-                text = paragraph.text
-                total += len(text) + 1
-                if total > MAX_EXTRACTED_CHARS:
-                    raise ValueError("Resume text exceeds the 100,000-character limit.")
-                chunks.append(text)
-            for table in document.tables:
-                for row in table.rows:
-                    text = " ".join(cell.text for cell in row.cells)
-                    total += len(text) + 1
-                    if total > MAX_EXTRACTED_CHARS:
-                        raise ValueError("Resume text exceeds the 100,000-character limit.")
-                    chunks.append(text)
-            result = "\n".join(chunks)
-    except ValueError:
-        raise
-    except Exception as exc:
-        raise ValueError(
-            "Unable to read this document. "
-            "Check that it is a valid, unencrypted PDF or DOCX."
-        ) from exc
-
-    if not result.strip():
-        raise ValueError(
-            "No readable text found. "
-            "Scanned PDFs require OCR, which is not available yet."
-        )
-
-    return result.strip()
+    from app.parser_client import remote_extract
+    return remote_extract(filename, data)
 
 
 @app.get("/api/health")

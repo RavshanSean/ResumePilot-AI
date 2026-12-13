@@ -1,4 +1,19 @@
 services:
+  parser:
+    build:
+      context: .
+      dockerfile: security/parser/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 32
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    networks:
+      parser_private:
+        aliases: [resume-parser]
   clamav:
     image: clamav/clamav:stable
     platform: linux/amd64
@@ -21,7 +36,10 @@ services:
     networks:
       - default
       - security
+      - parser_private
 networks:
+  parser_private:
+    internal: true
   scanner_updates:
     driver: bridge
   security:
