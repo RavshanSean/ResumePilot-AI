@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from app.auth import current_user, database_path
 from app.operational_metrics import record
 from app.diagnostics import capture
+from app.support_tickets import create_ticket, set_delivery
 
 router = APIRouter(prefix="/api/support", tags=["support"])
 
@@ -128,6 +129,9 @@ def submit_support(
         raise HTTPException(503, "Support is temporarily unavailable.")
 
     reserve_request(user["id"])
+    ticket_id = create_ticket(
+        user, body.category, subject, message
+    )
 
     payload = {
         **config,
@@ -144,10 +148,12 @@ def submit_support(
         deliver_email(payload)
     except Exception as exc:
         capture(exc, "support_delivery")
+        set_delivery(ticket_id, "failed")
         record("support", "failed")
         raise HTTPException(
             502, "Unable to deliver support request."
         ) from None
 
+    set_delivery(ticket_id, "accepted")
     record("support", "accepted")
     return {"status": "received"}
