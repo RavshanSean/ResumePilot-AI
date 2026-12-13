@@ -26,7 +26,7 @@ def analyze_json(requirements, resume_text, *, transport=None):
     try:
         if transport is None:
             from app.provider_budget import reserve_provider_attempt
-            reserve_provider_attempt()
+            reserve_provider_attempt(payload)
             record("ai", "attempt", "openai")
         with (transport or urllib.request.urlopen)(request, timeout=30) as response:
             raw = response.read(1000001)

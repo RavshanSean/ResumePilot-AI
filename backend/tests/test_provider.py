@@ -17,13 +17,20 @@ def run():
     return asyncio.run(matcher.match_resume(REQUIREMENTS, RESUME))
 
 
-def test_openai_provider_uses_json_and_limits_output(monkeypatch):
+def test_openai_provider_uses_json_and_limits_output(monkeypatch, tmp_path):
     monkeypatch.setattr(matcher, "AI_PROVIDER", "openai")
     monkeypatch.setattr(matcher, "_openai_requests", 0)
     monkeypatch.setattr(
         matcher, "OPENAI_MAX_REQUESTS_PER_PROCESS", 2
     )
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-test-key")
+    monkeypatch.setenv("RESUMEPILOT_DATABASE", str(tmp_path / "budget.sqlite"))
+    monkeypatch.setenv("RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT", "100")
+    monkeypatch.setenv("RESUMEPILOT_PAID_AI_STOP", "0")
+    monkeypatch.setenv("RESUMEPILOT_BUDGET_MODEL", matcher.OPENAI_MODEL)
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD", "100")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_DAILY_MICROUSD", "10000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_MONTHLY_MICROUSD", "100000")
 
     class Response:
         def raise_for_status(self):
@@ -88,13 +95,20 @@ def test_invalid_provider_fails_closed(monkeypatch):
         run()
 
 
-def test_openai_http_error_is_safe(monkeypatch):
+def test_openai_http_error_is_safe(monkeypatch, tmp_path):
     monkeypatch.setattr(matcher, "AI_PROVIDER", "openai")
     monkeypatch.setattr(matcher, "_openai_requests", 0)
     monkeypatch.setattr(
         matcher, "OPENAI_MAX_REQUESTS_PER_PROCESS", 10
     )
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-test-key")
+    monkeypatch.setenv("RESUMEPILOT_DATABASE", str(tmp_path / "budget.sqlite"))
+    monkeypatch.setenv("RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT", "100")
+    monkeypatch.setenv("RESUMEPILOT_PAID_AI_STOP", "0")
+    monkeypatch.setenv("RESUMEPILOT_BUDGET_MODEL", matcher.OPENAI_MODEL)
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD", "100")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_DAILY_MICROUSD", "10000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_MONTHLY_MICROUSD", "100000")
 
     class Client:
         def __init__(self, *args, **kwargs):

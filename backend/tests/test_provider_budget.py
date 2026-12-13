@@ -7,16 +7,21 @@ from app import openai_provider
 def test_concurrent_cap(tmp_path, monkeypatch):
     monkeypatch.setenv('RESUMEPILOT_DATABASE', str(tmp_path / 'budget.sqlite'))
     monkeypatch.setenv('RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT', '3')
+    monkeypatch.setenv('RESUMEPILOT_PAID_AI_STOP', '0')
+    monkeypatch.setenv('RESUMEPILOT_BUDGET_MODEL', 'test-model')
+    monkeypatch.setenv('RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD', '100')
+    monkeypatch.setenv('RESUMEPILOT_OPENAI_DAILY_MICROUSD', '1000')
+    monkeypatch.setenv('RESUMEPILOT_OPENAI_MONTHLY_MICROUSD', '10000')
     def attempt(_):
         try:
-            reserve_provider_attempt()
+            reserve_provider_attempt({'model': 'test-model'})
             return True
         except RuntimeError:
             return False
     with ThreadPoolExecutor(max_workers=4) as pool:
         assert sum(pool.map(attempt, range(12))) == 3
     with pytest.raises(RuntimeError, match='exhausted'):
-        reserve_provider_attempt()
+        reserve_provider_attempt({'model': 'test-model'})
 
 
 def test_missing_budget_blocks_network(monkeypatch):
@@ -29,3 +34,12 @@ def test_missing_budget_blocks_network(monkeypatch):
     with pytest.raises(openai_provider.ProviderError):
         openai_provider.analyze_json('Python', 'Python')
     assert not calls
+
+
+def test_missing_financial_budget_fails_closed(tmp_path, monkeypatch):
+    monkeypatch.setenv('RESUMEPILOT_DATABASE', str(tmp_path / 'closed.sqlite'))
+    monkeypatch.setenv('RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT', '10')
+    monkeypatch.setenv('RESUMEPILOT_PAID_AI_STOP', '0')
+    monkeypatch.delenv('RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD', raising=False)
+    with pytest.raises(RuntimeError, match='Financial budget'):
+        reserve_provider_attempt({'model': 'test-model'})

@@ -240,6 +240,12 @@ async def match_resume(
             "messages": messages,
         }
 
+    if AI_PROVIDER == "openai":
+        from app.provider_budget import reserve_provider_attempt
+        try:
+            reserve_provider_attempt(payload)
+        except RuntimeError as exc:
+            raise MatchingError(str(exc)) from None
     record("ai", "attempt", AI_PROVIDER)
     try:
         async with httpx.AsyncClient(
