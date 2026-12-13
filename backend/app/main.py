@@ -124,6 +124,8 @@ MAX_PDF_PAGES = 100
 
 def parse_resume(filename: str, data: bytes) -> str:
     """Extract readable text from a PDF or DOCX resume."""
+    from app.upload_security import validate_resume_upload
+    validate_resume_upload(filename, data)
 
     extension = Path(filename).suffix.lower()
 
