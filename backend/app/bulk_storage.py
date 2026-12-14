@@ -6,16 +6,23 @@ from app.bulk_upload import plan_chunks
 from app.temporary_storage import store_resume, delete_resume
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def store_chunk(user_id, session_id, index, uploads):
     if type(index) is not int or index < 0 or not isinstance(uploads, (list, tuple)) or not 1 <= len(uploads) <= 30:
         raise ValueError('Invalid chunk.')
     initialize_bulk_sessions()
     with connection() as db:
-        db.execute('''CREATE TABLE IF NOT EXISTS bulk_stored_files (
-            session_id TEXT NOT NULL, position INTEGER NOT NULL, file_id TEXT NOT NULL UNIQUE,
-            PRIMARY KEY(session_id, position),
-            FOREIGN KEY(session_id) REFERENCES bulk_upload_sessions(session_id) ON DELETE CASCADE,
-            FOREIGN KEY(file_id) REFERENCES temporary_resume_files(file_id) ON DELETE CASCADE)''')
+        if not _postgres_runtime():
+            db.execute('''CREATE TABLE IF NOT EXISTS bulk_stored_files (
+                session_id TEXT NOT NULL, position INTEGER NOT NULL, file_id TEXT NOT NULL UNIQUE,
+                PRIMARY KEY(session_id, position),
+                FOREIGN KEY(session_id) REFERENCES bulk_upload_sessions(session_id) ON DELETE CASCADE,
+                FOREIGN KEY(file_id) REFERENCES temporary_resume_files(file_id) ON DELETE CASCADE)''')
         row = db.execute('SELECT sizes_json FROM bulk_upload_sessions WHERE user_id=? AND session_id=?', (user_id, session_id)).fetchone()
         if row is None:
             raise LookupError('Session unavailable.')

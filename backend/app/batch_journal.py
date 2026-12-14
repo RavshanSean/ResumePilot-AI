@@ -6,7 +6,15 @@ from fastapi import HTTPException
 from app.auth import connection
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_batch_journal():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS analysis_batches (
             user_id TEXT NOT NULL,

@@ -46,10 +46,8 @@ def main():
     parser.add_argument("--email", help="Exact account email for local operator lookup")
     args = parser.parse_args()
     uri = Path(database_path()).resolve().as_uri() + "?mode=ro"
-    with sqlite3.connect(uri, uri=True, timeout=10) as db:
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA query_only=ON")
-        db.execute("BEGIN")
+    from app.runtime_database import service_connection
+    with service_connection(database_path(), write=False) as db:
         now = int(time.time())
         if args.email:
             user = db.execute("SELECT id,email,created_at,email_verified FROM users WHERE email=?", (args.email.strip().lower(),)).fetchone()

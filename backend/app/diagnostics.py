@@ -1,5 +1,6 @@
 """Private, bounded request diagnostics; never stores payloads or exception messages."""
 import contextvars
+from app.runtime_database import postgres_runtime, service_connection
 import json
 import logging
 import re
@@ -27,11 +28,14 @@ def capture(exc, component):
 def persist(ctx):
     from app.auth import connection
     with connection() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS request_diagnostics (
-            request_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, user_id TEXT,
-            method TEXT, route TEXT, status INTEGER, duration_ms INTEGER, errors TEXT NOT NULL)""")
-        db.execute("CREATE INDEX IF NOT EXISTS diag_user_time ON request_diagnostics(user_id,created_at)")
-        db.execute("CREATE INDEX IF NOT EXISTS diag_time ON request_diagnostics(created_at)")
+        if not postgres_runtime():
+            db.execute("""CREATE TABLE IF NOT EXISTS request_diagnostics (
+                request_id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, user_id TEXT,
+                method TEXT, route TEXT, status INTEGER, duration_ms INTEGER, errors TEXT NOT NULL)""")
+        if not postgres_runtime():
+            db.execute("CREATE INDEX IF NOT EXISTS diag_user_time ON request_diagnostics(user_id,created_at)")
+        if not postgres_runtime():
+            db.execute("CREATE INDEX IF NOT EXISTS diag_time ON request_diagnostics(created_at)")
         db.execute("DELETE FROM request_diagnostics WHERE created_at < ?", (int(time.time())-90*86400,))
         db.execute("INSERT INTO request_diagnostics VALUES (?,?,?,?,?,?,?,?)", (ctx["request_id"],ctx["created_at"],ctx.get("user_id"),ctx["method"],ctx["route"],ctx["status"],ctx["duration_ms"],json.dumps(ctx["errors"])))
 
@@ -70,8 +74,7 @@ def main():
     g=p.add_mutually_exclusive_group(); g.add_argument("--email"); g.add_argument("--request-id")
     p.add_argument("--errors",action="store_true"); p.add_argument("--limit",type=int,default=50)
     a=p.parse_args()
-    with sqlite3.connect(Path(database_path()).resolve().as_uri()+"?mode=ro",uri=True) as db:
-        db.row_factory=sqlite3.Row
+    with service_connection(database_path(), write=False) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='request_diagnostics'").fetchone():
             print("[]"); return
         clauses=["created_at >= ?"]; args=[int(time.time())-90*86400]
@@ -81,6 +84,7 @@ def main():
             clauses.append("request_id=?"); args.append(a.request_id)
         if a.errors: clauses.append("(status>=400 OR errors!='[]')")
         args.append(max(1,min(a.limit,500)))
-        rows=db.execute("SELECT * FROM request_diagnostics WHERE "+" AND ".join(clauses)+" ORDER BY created_at DESC,rowid DESC LIMIT ?",args)
+        tie = "request_id" if postgres_runtime() else "rowid"
+        rows=db.execute("SELECT * FROM request_diagnostics WHERE "+" AND ".join(clauses)+f" ORDER BY created_at DESC,{tie} DESC LIMIT ?",args)
         print(json.dumps([dict(r) | {"errors":json.loads(r["errors"])} for r in rows],indent=2))
 if __name__ == "__main__": main()

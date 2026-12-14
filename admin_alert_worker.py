@@ -9,7 +9,15 @@ from pathlib import Path
 def security_signals(db, now):
     from datetime import datetime, timezone
     alerts=[]
-    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if isinstance(db, sqlite3.Connection):
+        catalog = "SELECT name FROM sqlite_master WHERE type='table'"
+    else:
+        catalog = (
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema=current_schema() "
+            "AND table_type='BASE TABLE'"
+        )
+    tables = {r[0] for r in db.execute(catalog)}
     if 'operational_events' in tables:
         for outcome,label in [('unavailable','Recent antivirus availability failure'),('stale_signatures','Recent outdated antivirus signatures'),('blocked','Recent malware protection rejection')]:
             if db.execute("SELECT 1 FROM operational_events WHERE kind='malware_scan' AND outcome=? AND created_at BETWEEN ? AND ? LIMIT 1",(outcome,now-900,now)).fetchone():
@@ -38,6 +46,8 @@ def security_signals(db, now):
 
 
 def check(path, now):
+    if os.getenv('RESUMEPILOT_DATABASE_ENGINE') == 'postgres-rehearsal':
+        return check_postgres(now)
     alerts = []
     try:
         with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=3) as db:
@@ -60,6 +70,20 @@ def check(path, now):
             alerts.extend(security_signals(db, now))
     except sqlite3.Error:
         alerts.append('Security signal monitoring unavailable')
+    return alerts
+
+
+def check_postgres(now):
+    from app.postgres_adapter import connection
+    alerts = []
+    try:
+        with connection(write=False) as db:
+            db.execute('SELECT 1').fetchone()
+            alerts.extend(security_signals(db, now))
+    except Exception:
+        alerts.append('PostgreSQL database or security monitoring unavailable')
+    # Host backup and database volume monitoring require separate deployment probes.
+    alerts.append('PostgreSQL backup and disk monitoring not configured')
     return alerts
 
 

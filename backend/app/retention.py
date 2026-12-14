@@ -20,7 +20,8 @@ def purge_completed_history(user_id, request_id, *, confirm_offline=False):
         raise RuntimeError('Offline maintenance confirmation required.')
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('PRAGMA secure_delete=ON')
+        if isinstance(db, __import__('sqlite3').Connection):
+            db.execute('PRAGMA secure_delete=ON')
         if not db.execute("SELECT 1 FROM analysis_batches WHERE user_id=? AND request_id=? AND state='completed'", (user_id,request_id)).fetchone():
             return False
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}

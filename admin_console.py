@@ -5,6 +5,41 @@ from urllib.parse import urlsplit, parse_qs
 from pathlib import Path
 from getpass import getpass
 import threading
+from contextlib import contextmanager, closing
+
+def postgres_enabled():
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+@contextmanager
+def admin_database(write=False):
+    if postgres_enabled():
+        from app.postgres_adapter import connection
+        with connection(write=write) as db:
+            yield db
+    else:
+        mode = "rw" if write else "ro"
+        with closing(sqlite3.connect(
+            Path(DB).resolve().as_uri() + "?mode=" + mode,
+            uri=True, timeout=10 if write else 3
+        )) as db:
+            with db:
+                if write:
+                    db.execute("PRAGMA foreign_keys=ON")
+                else:
+                    db.row_factory = sqlite3.Row
+                    db.execute("PRAGMA query_only=ON")
+                    db.execute("BEGIN")
+                yield db
+
+def database_tables(db):
+    query = (
+        "SELECT table_name FROM information_schema.tables "
+        "WHERE table_schema=current_schema() "
+        "AND table_type='BASE TABLE'"
+        if postgres_enabled() else
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )
+    return {r[0] for r in db.execute(query)}
 PASSWORD=os.environ.get('ADMIN_PASSWORD','')
 TOTP=os.environ.get('ADMIN_TOTP_SECRET','')
 DB=os.environ.get('RESUMEPILOT_DATABASE','/data/staging.sqlite')
@@ -18,6 +53,36 @@ def otp_valid(code):
     return False
 
 
+def reporting_sql(statement):
+    if not postgres_enabled():
+        return statement
+    statement = statement.replace(
+        "date(created_at,'unixepoch')",
+        "to_char(to_timestamp(created_at) AT TIME ZONE 'UTC','YYYY-MM-DD')"
+    )
+    statement = statement.replace(
+        "date(day*86400,'unixepoch')",
+        "to_char(to_timestamp(day::bigint*86400) AT TIME ZONE 'UTC','YYYY-MM-DD')"
+    )
+    statement = statement.replace("instr(", "strpos(")
+    statement = statement.replace(
+        "round(avg(duration_ms),1)",
+        "round(avg(duration_ms)::numeric,1)::double precision"
+    )
+    statement = statement.replace(
+        "ORDER BY rowid DESC",
+        "ORDER BY created_at DESC, key DESC"
+    )
+    if "FROM request_diagnostics" in statement:
+        statement = statement.replace(
+            "rowid DESC", "request_id DESC"
+        )
+    if "FROM support_ticket_events" in statement:
+        statement = statement.replace(
+            "rowid DESC", "id DESC"
+        )
+    return statement
+
 def operations_snapshot(db):
     import os, shutil, time
     from pathlib import Path
@@ -26,10 +91,10 @@ def operations_snapshot(db):
         try: return Path(path).read_text().strip()
         except OSError: return 'Unavailable'
     usage=shutil.disk_usage(Path(DB).parent)
-    result['health']=[{'metric':'Database directory free bytes','value':usage.free},{'metric':'Database file bytes','value':Path(DB).stat().st_size},{'metric':'Container memory bytes','value':read('/sys/fs/cgroup/memory.current')},{'metric':'Container memory limit','value':read('/sys/fs/cgroup/memory.max')},{'metric':'Container CPU accounting','value':read('/sys/fs/cgroup/cpu.stat')},{'metric':'Linux VM uptime seconds','value':read('/proc/uptime').split()[0]}]
-    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    result['health']=[{'metric':'Database directory free bytes','value':usage.free},{'metric':'Database file bytes','value':(None if postgres_enabled() else Path(DB).stat().st_size)},{'metric':'Container memory bytes','value':read('/sys/fs/cgroup/memory.current')},{'metric':'Container memory limit','value':read('/sys/fs/cgroup/memory.max')},{'metric':'Container CPU accounting','value':read('/sys/fs/cgroup/cpu.stat')},{'metric':'Linux VM uptime seconds','value':read('/proc/uptime').split()[0]}]
+    tables=database_tables(db)
     if 'request_diagnostics' in tables:
-        result['analytics']=[dict(r) for r in db.execute("SELECT date(created_at,'unixepoch') AS day, count(*) AS requests, sum(CASE WHEN status>=400 THEN 1 ELSE 0 END) AS failures, round(avg(duration_ms),1) AS average_ms FROM request_diagnostics WHERE created_at>=? GROUP BY day ORDER BY day DESC",(int(time.time())-30*86400,))]
+        result['analytics']=[dict(r) for r in db.execute(reporting_sql("SELECT date(created_at,'unixepoch') AS day, count(*) AS requests, sum(CASE WHEN status>=400 THEN 1 ELSE 0 END) AS failures, round(avg(duration_ms),1) AS average_ms FROM request_diagnostics WHERE created_at>=? GROUP BY day ORDER BY day DESC"),(int(time.time())-30*86400,))]
         failures=db.execute('SELECT count(*) FROM request_diagnostics WHERE status>=500 AND created_at>=?',(int(time.time())-3600,)).fetchone()[0]
         if failures: result['alerts'].append({'severity':'warning','message':f'{failures} HTTP 5xx requests in the last hour'})
     if usage.free < 1024**3: result['alerts'].append({'severity':'warning','message':'Database filesystem has less than 1 GiB free'})
@@ -43,14 +108,14 @@ def operations_snapshot(db):
     result['daily_traffic']=[]
     result['returning_browsers']=[]
     if 'audience_daily' in tables:
-        result['daily_traffic']=[dict(r) for r in db.execute("""
+        result['daily_traffic']=[dict(r) for r in db.execute(reporting_sql("""
             SELECT date(day*86400,'unixepoch') AS date_utc,
                    COUNT(DISTINCT browser) AS estimated_browsers,
                    COALESCE(SUM(views),0) AS document_loads
             FROM audience_daily
             WHERE day>=?
             GROUP BY day ORDER BY day DESC
-        """,(now//86400-29,))]
+        """),(now//86400-29,))]
 
         result['returning_browsers']=[dict(r) for r in db.execute("""
             SELECT COUNT(*) AS observed_browsers,
@@ -82,6 +147,10 @@ def operations_snapshot(db):
     return result
 
 def backup_status():
+    if postgres_enabled():
+        return [{
+            'status': 'PostgreSQL automatic backup monitoring pending'
+        }]
     import time
     from pathlib import Path
     folder=Path(DB).parent/'private_backups'
@@ -92,7 +161,7 @@ def backup_status():
 
 def security_snapshot(db, tables, now):
     def rows(sql, args=()):
-        return [dict(r) for r in db.execute(sql,args)]
+        return [dict(r) for r in db.execute(reporting_sql(sql),args)]
     summary={}
     for table,label in [('auth_login_attempts','locked_accounts'),('auth_source_attempts','locked_sources')]:
         summary[label]=db.execute('SELECT COUNT(*) FROM '+table+' WHERE locked_until>?',(now,)).fetchone()[0] if table in tables else None
@@ -164,10 +233,9 @@ def notification_health():
 
 
 def data(q):
-    with sqlite3.connect(Path(DB).resolve().as_uri()+'?mode=ro',uri=True,timeout=3) as db:
-        db.row_factory=sqlite3.Row; db.execute('PRAGMA query_only=ON'); db.execute('BEGIN')
-        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        def rows(sql,args=()): return [dict(r) for r in db.execute(sql,args)]
+    with admin_database() as db:
+        tables=database_tables(db)
+        def rows(sql,args=()): return [dict(r) for r in db.execute(reporting_sql(sql),args)]
         def count(table,where='',args=()): return db.execute('SELECT COUNT(*) FROM '+table+' '+where,args).fetchone()[0] if table in tables else None
         now=int(time.time()); page=max(0,min(100000,int(q.get('page',['0'])[0]))); offset=page*50; profile=q.get('profile',[''])[0][:64]; email=q.get('email',[''])[0].strip().lower()[:254]; rid=q.get('request',[''])[0][:64]
         if profile: email=profile
@@ -293,11 +361,7 @@ def manage_ticket(payload):
     else:
         raise ValueError("Invalid action")
 
-    with sqlite3.connect(
-        Path(DB).resolve().as_uri()+"?mode=rw",
-        uri=True, timeout=10
-    ) as db:
-        db.execute("PRAGMA foreign_keys=ON")
+    with admin_database(write=True) as db:
         db.execute("BEGIN IMMEDIATE")
 
         prior = db.execute(
@@ -307,7 +371,7 @@ def manage_ticket(payload):
         ).fetchone()
 
         if prior:
-            if prior != (tid, action, value):
+            if tuple(prior[i] for i in range(3)) != (tid, action, value):
                 raise ValueError("Conflicting action")
             return
 
@@ -347,15 +411,18 @@ def manage_ticket(payload):
 def manage(payload):
     uid=payload.get('user_id'); action=payload.get('action'); reason=payload.get('reason'); key=payload.get('key'); amount=payload.get('amount',0)
     if not isinstance(uid,str) or not 1<=len(uid)<=64 or action not in ('add','deduct','suspend','reactivate','logout') or not isinstance(reason,str) or not 1<=len(reason.strip())<=500 or not isinstance(key,str) or not 16<=len(key)<=80 or type(amount) is not int or (action in ('add','deduct') and not 1<=amount<=100000): raise ValueError('Invalid action')
-    with sqlite3.connect(Path(DB).resolve().as_uri()+'?mode=rw',uri=True,timeout=10) as db:
+    with admin_database(write=True) as db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('CREATE TABLE IF NOT EXISTS admin_suspensions(user_id TEXT PRIMARY KEY)')
-        db.execute('CREATE TABLE IF NOT EXISTS admin_audit(key TEXT PRIMARY KEY,user_id TEXT,action TEXT,reason TEXT,amount INTEGER,before_value INTEGER,after_value INTEGER,created_at INTEGER)')
-        db.execute("CREATE TRIGGER IF NOT EXISTS admin_block_session BEFORE INSERT ON sessions WHEN EXISTS(SELECT 1 FROM admin_suspensions WHERE user_id=NEW.user_id) BEGIN SELECT RAISE(ABORT,'Account suspended'); END")
+        if not postgres_enabled():
+            db.execute('CREATE TABLE IF NOT EXISTS admin_suspensions(user_id TEXT PRIMARY KEY)')
+        if not postgres_enabled():
+            db.execute('CREATE TABLE IF NOT EXISTS admin_audit(key TEXT PRIMARY KEY,user_id TEXT,action TEXT,reason TEXT,amount INTEGER,before_value INTEGER,after_value INTEGER,created_at INTEGER)')
+        if not postgres_enabled():
+            db.execute("CREATE TRIGGER IF NOT EXISTS admin_block_session BEFORE INSERT ON sessions WHEN EXISTS(SELECT 1 FROM admin_suspensions WHERE user_id=NEW.user_id) BEGIN SELECT RAISE(ABORT,'Account suspended'); END")
         if not db.execute('SELECT 1 FROM users WHERE id=?',(uid,)).fetchone(): raise ValueError('Unknown customer')
         prior=db.execute('SELECT user_id,action,reason,amount FROM admin_audit WHERE key=?',(key,)).fetchone()
         if prior:
-            if prior!=(uid,action,reason,amount): raise ValueError('Conflicting action identifier')
+            if tuple(prior[i] for i in range(4))!=(uid,action,reason,amount): raise ValueError('Conflicting action identifier')
             return
         if action in ('add','deduct'):
             db.execute('INSERT OR IGNORE INTO credit_accounts(user_id,balance) VALUES(?,5)',(uid,))

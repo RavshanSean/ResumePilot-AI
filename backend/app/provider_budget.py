@@ -4,6 +4,12 @@ from datetime import datetime, timezone
 from app.auth import connection
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def reserve_provider_attempt(payload=None):
     raw = os.getenv('RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT', '')
     if not raw.isascii() or not raw.isdecimal() or len(raw) > 6:
@@ -27,8 +33,10 @@ def reserve_provider_attempt(payload=None):
     day = datetime.now(timezone.utc).date().isoformat()
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('CREATE TABLE IF NOT EXISTS provider_daily_attempts (day TEXT PRIMARY KEY, attempts INTEGER NOT NULL CHECK(attempts >= 0))')
-        db.execute('CREATE TABLE IF NOT EXISTS paid_ai_reservations (day TEXT PRIMARY KEY, reserved_microusd INTEGER NOT NULL)')
+        if not _postgres_runtime():
+            db.execute('CREATE TABLE IF NOT EXISTS provider_daily_attempts (day TEXT PRIMARY KEY, attempts INTEGER NOT NULL CHECK(attempts >= 0))')
+        if not _postgres_runtime():
+            db.execute('CREATE TABLE IF NOT EXISTS paid_ai_reservations (day TEXT PRIMARY KEY, reserved_microusd INTEGER NOT NULL)')
         spent = db.execute('SELECT coalesce(sum(reserved_microusd),0) FROM paid_ai_reservations WHERE day=?',(day,)).fetchone()[0]
         month = db.execute('SELECT coalesce(sum(reserved_microusd),0) FROM paid_ai_reservations WHERE substr(day,1,7)=?',(day[:7],)).fetchone()[0]
         if spent+charge>daily or month+charge>monthly:

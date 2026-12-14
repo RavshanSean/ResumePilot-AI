@@ -19,6 +19,12 @@ SESSION_SECONDS = 60 * 60 * 24
 SESSION_COOKIE = "resumepilot_session"
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def browser_session_requested(request: Request):
     return request.headers.get("X-ResumePilot-Browser") == "1"
 
@@ -58,6 +64,13 @@ def database_path():
 
 @contextmanager
 def connection():
+    if os.getenv("RESUMEPILOT_DATABASE_ENGINE", "sqlite") != "sqlite":
+        if os.getenv("RESUMEPILOT_DATABASE_ENGINE") != "postgres-rehearsal":
+            raise RuntimeError("Unsupported database engine")
+        from app.postgres_adapter import connection as pg_connection
+        with pg_connection() as db:
+            yield db
+        return
     path = database_path()
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -78,6 +91,8 @@ def connection():
 
 
 def initialize_database():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS users (
@@ -122,6 +137,8 @@ def initialize_database():
 
 def initialize_email_verification():
     """Add email verification without losing existing accounts."""
+    if _postgres_runtime():
+        return
     with connection() as db:
         columns = {
             row["name"]

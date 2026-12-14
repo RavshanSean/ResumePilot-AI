@@ -14,7 +14,15 @@ router = APIRouter(prefix="/api/credits", tags=["credits"])
 TRIAL_CREDITS = 5
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_credits():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS credit_accounts (

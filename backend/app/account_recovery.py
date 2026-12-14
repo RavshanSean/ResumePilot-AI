@@ -41,7 +41,15 @@ class ResetRequest(TokenRequest):
     new_password: str = Field(min_length=12, max_length=1024)
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_recovery():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS account_tokens (

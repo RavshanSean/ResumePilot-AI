@@ -23,7 +23,15 @@ PACKAGES = {
 }
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_billing():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS billing_orders (

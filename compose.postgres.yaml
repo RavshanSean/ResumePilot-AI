@@ -1,0 +1,14 @@
+services:
+  backend:
+    env_file:
+      - ${HOME}/ResumePilot-Private/postgres-cutover.env
+    networks:
+      - default
+      - security
+      - parser_private
+      - postgres_private
+
+networks:
+  postgres_private:
+    external: true
+    name: resumepilot-database-private
