@@ -37,6 +37,11 @@ def translate_parameters(statement):
     while i < len(statement):
         char = statement[i]
 
+        if char == "%":
+            output.append("%%")
+            i += 1
+            continue
+
         if quote:
             output.append(char)
             if char == quote:

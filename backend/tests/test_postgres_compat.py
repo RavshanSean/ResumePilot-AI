@@ -47,3 +47,21 @@ def test_ignore_conflict():
 def test_unsupported_sql_fails_closed(statement):
     with pytest.raises(NotImplementedError):
         translate_statement(statement)
+
+
+def test_postgres_literal_percent():
+    from app.postgres_compat import translate_statement
+
+    assert translate_statement(
+        "SELECT * FROM logs WHERE route LIKE '/api/auth/%' AND id=?"
+    ) == (
+        "SELECT * FROM logs WHERE route LIKE '/api/auth/%%' AND id=%s"
+    )
+
+
+def test_postgres_percent_operator():
+    from app.postgres_compat import translate_statement
+
+    assert translate_statement(
+        "SELECT 10 % 3"
+    ) == "SELECT 10 %% 3"

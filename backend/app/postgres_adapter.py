@@ -40,7 +40,7 @@ class Connection:
         elif 'sqlite_master' in statement.lower():
             raise NotImplementedError('Explicit catalog migration required')
         try:
-            return Cursor(self.db.execute(translate_statement(statement), params or None))
+            return Cursor(self.db.execute(translate_statement(statement), params))
         except psycopg.IntegrityError as exc:
             raise sqlite3.IntegrityError('Database constraint violation') from exc
     def executemany(self, statement, params):
