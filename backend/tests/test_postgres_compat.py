@@ -65,3 +65,14 @@ def test_postgres_percent_operator():
     assert translate_statement(
         "SELECT 10 % 3"
     ) == "SELECT 10 %% 3"
+
+
+def test_sqlite_style_row_unpacking():
+    row = CompatibleRow(["position", "file_id"], [1, "test"])
+    position, file_id = row
+
+    assert position == 1
+    assert file_id == "test"
+    assert tuple(row) == (1, "test")
+    assert dict(row) == {"position": 1, "file_id": "test"}
+    assert row["file_id"] == "test"

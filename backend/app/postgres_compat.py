@@ -1,10 +1,9 @@
 """Explicit SQL compatibility primitives for PostgreSQL."""
 
 import re
-from collections.abc import Mapping
 
 
-class CompatibleRow(Mapping):
+class CompatibleRow:
     """Support named and positional access to database rows."""
 
     def __init__(self, names, values):
@@ -21,8 +20,11 @@ class CompatibleRow(Mapping):
     def _missing(key):
         raise KeyError(key)
 
+    def keys(self):
+        return self.names
+
     def __iter__(self):
-        return iter(self.names)
+        return iter(self.values)
 
     def __len__(self):
         return len(self.names)

@@ -35,10 +35,33 @@ class Connection:
         if match:
             statement = "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=? ORDER BY ordinal_position"
             params = (match.group(1),)
-        elif re.fullmatch(r"SELECT 1 FROM sqlite_master WHERE type='table' AND name='admin_suspensions'", statement, re.I):
-            statement = "SELECT 1 FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='admin_suspensions'"
-        elif 'sqlite_master' in statement.lower():
-            raise NotImplementedError('Explicit catalog migration required')
+        elif "sqlite_master" in statement.lower():
+            match = re.fullmatch(
+                r"SELECT 1 FROM sqlite_master WHERE "
+                r"(?:type='table' AND )?name='([a-zA-Z_][a-zA-Z_0-9]*)'",
+                statement, re.I
+            )
+            if match:
+                statement = (
+                    "SELECT 1 FROM information_schema.tables "
+                    "WHERE table_schema=current_schema() "
+                    "AND table_type='BASE TABLE' AND table_name=?"
+                )
+                params = (match.group(1),)
+            elif re.fullmatch(
+                r"SELECT name FROM sqlite_master WHERE type='table'",
+                statement, re.I
+            ):
+                statement = (
+                    "SELECT table_name AS name "
+                    "FROM information_schema.tables "
+                    "WHERE table_schema=current_schema() "
+                    "AND table_type='BASE TABLE'"
+                )
+            else:
+                raise NotImplementedError(
+                    "Explicit catalog migration required"
+                )
         try:
             return Cursor(self.db.execute(translate_statement(statement), params))
         except psycopg.IntegrityError as exc:
