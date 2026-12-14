@@ -58,6 +58,13 @@ def database_path():
 
 @contextmanager
 def connection():
+    if os.getenv("RESUMEPILOT_DATABASE_ENGINE", "sqlite") != "sqlite":
+        if os.getenv("RESUMEPILOT_DATABASE_ENGINE") != "postgres-rehearsal":
+            raise RuntimeError("Unsupported database engine")
+        from app.postgres_adapter import connection as pg_connection
+        with pg_connection() as db:
+            yield db
+        return
     path = database_path()
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
