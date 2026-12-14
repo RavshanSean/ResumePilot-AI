@@ -80,5 +80,6 @@ def delete_saved_resume(user_id, file_id):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='saved_job_originals'").fetchone():
             from app.original_sync import initialize_deletion_guard
             initialize_deletion_guard(db)
-        db.execute('PRAGMA secure_delete=ON')
+        if isinstance(db, __import__('sqlite3').Connection):
+            db.execute('PRAGMA secure_delete=ON')
         return db.execute('DELETE FROM saved_resumes WHERE user_id=? AND file_id=?', (user_id,file_id)).rowcount == 1

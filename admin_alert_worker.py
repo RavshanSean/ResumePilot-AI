@@ -46,6 +46,8 @@ def security_signals(db, now):
 
 
 def check(path, now):
+    if os.getenv('RESUMEPILOT_DATABASE_ENGINE') == 'postgres-rehearsal':
+        return check_postgres(now)
     alerts = []
     try:
         with sqlite3.connect(path.resolve().as_uri() + '?mode=ro', uri=True, timeout=3) as db:
@@ -68,6 +70,20 @@ def check(path, now):
             alerts.extend(security_signals(db, now))
     except sqlite3.Error:
         alerts.append('Security signal monitoring unavailable')
+    return alerts
+
+
+def check_postgres(now):
+    from app.postgres_adapter import connection
+    alerts = []
+    try:
+        with connection(write=False) as db:
+            db.execute('SELECT 1').fetchone()
+            alerts.extend(security_signals(db, now))
+    except Exception:
+        alerts.append('PostgreSQL database or security monitoring unavailable')
+    # Host backup and database volume monitoring require separate deployment probes.
+    alerts.append('PostgreSQL backup and disk monitoring not configured')
     return alerts
 
 
