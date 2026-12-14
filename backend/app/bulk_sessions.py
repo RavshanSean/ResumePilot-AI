@@ -6,7 +6,15 @@ from app.auth import connection
 from app.bulk_upload import plan_chunks
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_bulk_sessions():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute('''CREATE TABLE IF NOT EXISTS bulk_upload_sessions (
             session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,

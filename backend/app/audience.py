@@ -6,7 +6,15 @@ router=APIRouter()
 SOURCES={'direct','search','social','other'}
 CAP=100000
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_audience():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute('CREATE TABLE IF NOT EXISTS audience_daily(day INTEGER, browser TEXT, source TEXT, last_seen INTEGER, views INTEGER, PRIMARY KEY(day,browser))')
         db.execute('CREATE TABLE IF NOT EXISTS audience_counts(day INTEGER PRIMARY KEY, browsers INTEGER NOT NULL)')

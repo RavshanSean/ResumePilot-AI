@@ -5,6 +5,12 @@ from app.bulk_sessions import initialize_bulk_sessions
 from app.bulk_upload import plan_chunks
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def register_chunk(user_id, session_id, index, sizes):
     """Record a validated chunk manifest, not proof of uploaded bytes."""
     if type(index) is not int or index < 0 or not isinstance(sizes, (list, tuple)):
@@ -12,10 +18,11 @@ def register_chunk(user_id, session_id, index, sizes):
     initialize_bulk_sessions()
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('''CREATE TABLE IF NOT EXISTS bulk_chunk_manifests (
-            session_id TEXT NOT NULL, chunk_index INTEGER NOT NULL,
-            PRIMARY KEY(session_id, chunk_index),
-            FOREIGN KEY(session_id) REFERENCES bulk_upload_sessions(session_id) ON DELETE CASCADE)''')
+        if not _postgres_runtime():
+            db.execute('''CREATE TABLE IF NOT EXISTS bulk_chunk_manifests (
+                session_id TEXT NOT NULL, chunk_index INTEGER NOT NULL,
+                PRIMARY KEY(session_id, chunk_index),
+                FOREIGN KEY(session_id) REFERENCES bulk_upload_sessions(session_id) ON DELETE CASCADE)''')
         row = db.execute('SELECT sizes_json FROM bulk_upload_sessions WHERE user_id=? AND session_id=?', (user_id, session_id)).fetchone()
         if row is None:
             raise LookupError('Session unavailable.')

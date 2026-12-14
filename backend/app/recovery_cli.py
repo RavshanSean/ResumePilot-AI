@@ -5,6 +5,12 @@ import os
 from app.sync_recovery import recover_page
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def run_sweep(*, max_pages=5, limit=20, after=None):
     if os.getenv('RESUMEPILOT_ENABLE_RECOVERY_SWEEP') != '1':
         raise RuntimeError('Recovery sweep disabled.')
@@ -35,7 +41,8 @@ def run_checkpointed(*, max_pages=5, limit=20):
     if type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError('Invalid page size.')
     with connection() as db:
-        db.execute('CREATE TABLE IF NOT EXISTS recovery_checkpoint (id INTEGER PRIMARY KEY CHECK(id=1), cursor_json TEXT NOT NULL)')
+        if not _postgres_runtime():
+            db.execute('CREATE TABLE IF NOT EXISTS recovery_checkpoint (id INTEGER PRIMARY KEY CHECK(id=1), cursor_json TEXT NOT NULL)')
         row = db.execute('SELECT cursor_json FROM recovery_checkpoint WHERE id=1').fetchone()
     after = json.loads(row[0]) if row else None
     totals = {'pages': 0, 'succeeded': 0, 'failed': 0, 'more': False}

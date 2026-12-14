@@ -19,6 +19,12 @@ SESSION_SECONDS = 60 * 60 * 24
 SESSION_COOKIE = "resumepilot_session"
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def browser_session_requested(request: Request):
     return request.headers.get("X-ResumePilot-Browser") == "1"
 
@@ -85,6 +91,8 @@ def connection():
 
 
 def initialize_database():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS users (
@@ -129,6 +137,8 @@ def initialize_database():
 
 def initialize_email_verification():
     """Add email verification without losing existing accounts."""
+    if _postgres_runtime():
+        return
     with connection() as db:
         columns = {
             row["name"]

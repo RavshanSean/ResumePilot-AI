@@ -16,6 +16,12 @@ DEFAULT_TTL_SECONDS = 3600
 MAX_TTL_SECONDS = 24 * 3600
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def storage_root():
     value = os.getenv('RESUMEPILOT_TEMP_STORAGE')
     if value:
@@ -33,6 +39,8 @@ def storage_root():
 
 
 def initialize_temporary_storage():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS temporary_resume_files (
             file_id TEXT PRIMARY KEY,

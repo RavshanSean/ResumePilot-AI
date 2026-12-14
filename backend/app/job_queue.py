@@ -11,7 +11,15 @@ MIN_LEASE_SECONDS = 5
 MAX_LEASE_SECONDS = 3600
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_job_queue():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS analysis_jobs (
             user_id TEXT NOT NULL,
@@ -101,6 +109,8 @@ def expire_leases_for_maintenance(now=None):
 
 def initialize_job_inputs():
     """One immutable ordered manifest per batch; no resume contents in SQLite."""
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS analysis_job_inputs (
             user_id TEXT NOT NULL, request_id TEXT NOT NULL,

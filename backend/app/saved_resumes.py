@@ -9,7 +9,15 @@ from app.auth import connection
 from app.temporary_storage import _validate, read_resume
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_saved_resumes():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute('''CREATE TABLE IF NOT EXISTS saved_resumes (
             file_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,

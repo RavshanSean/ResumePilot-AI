@@ -4,7 +4,15 @@ from app.auth import connection
 CATEGORIES = ('Review First', 'Needs Review')
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize_folders():
+    if _postgres_runtime():
+        return
     with connection() as db:
         db.execute('''CREATE TABLE IF NOT EXISTS candidate_folder_entries (
             user_id TEXT NOT NULL, request_id TEXT NOT NULL,

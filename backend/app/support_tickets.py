@@ -8,44 +8,53 @@ STATUSES = ("Open", "In Progress", "Resolved", "Closed")
 PRIORITIES = ("Low", "Normal", "High", "Urgent")
 
 
+
+def _postgres_runtime():
+    import os
+    return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
+
+
 def initialize(db):
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS support_tickets (
-            id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            email TEXT NOT NULL,
-            category TEXT NOT NULL,
-            subject TEXT NOT NULL,
-            message TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'Open'
-                CHECK(status IN (
-                    'Open','In Progress','Resolved','Closed'
-                )),
-            priority TEXT NOT NULL DEFAULT 'Normal'
-                CHECK(priority IN (
-                    'Low','Normal','High','Urgent'
-                )),
-            delivery TEXT NOT NULL DEFAULT 'pending',
-            created_at INTEGER NOT NULL,
-            updated_at INTEGER NOT NULL
-        )
-    """)
-    db.execute("""
-        CREATE INDEX IF NOT EXISTS support_ticket_status_idx
-        ON support_tickets(status, created_at)
-    """)
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS support_ticket_events (
-            id TEXT PRIMARY KEY,
-            ticket_id TEXT NOT NULL,
-            action TEXT NOT NULL,
-            detail TEXT NOT NULL,
-            created_at INTEGER NOT NULL,
-            FOREIGN KEY(ticket_id)
-                REFERENCES support_tickets(id)
-                ON DELETE CASCADE
-        )
-    """)
+    if not _postgres_runtime():
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS support_tickets (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                email TEXT NOT NULL,
+                category TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Open'
+                    CHECK(status IN (
+                        'Open','In Progress','Resolved','Closed'
+                    )),
+                priority TEXT NOT NULL DEFAULT 'Normal'
+                    CHECK(priority IN (
+                        'Low','Normal','High','Urgent'
+                    )),
+                delivery TEXT NOT NULL DEFAULT 'pending',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+        """)
+    if not _postgres_runtime():
+        db.execute("""
+            CREATE INDEX IF NOT EXISTS support_ticket_status_idx
+            ON support_tickets(status, created_at)
+        """)
+    if not _postgres_runtime():
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS support_ticket_events (
+                id TEXT PRIMARY KEY,
+                ticket_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                detail TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY(ticket_id)
+                    REFERENCES support_tickets(id)
+                    ON DELETE CASCADE
+            )
+        """)
 
 
 def create_ticket(user, category, subject, message):
