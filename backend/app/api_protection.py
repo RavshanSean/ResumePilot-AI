@@ -12,6 +12,8 @@ import time
 
 from starlette.responses import JSONResponse
 from app.auth import database_path
+from app.runtime_database import postgres_runtime, service_connection
+import psycopg
 
 SOURCE_LIMIT = 300
 GLOBAL_LIMIT = 3000
@@ -70,12 +72,13 @@ def client_address(scope):
 def reserve_request(address, now=None):
     window = int(time.time() if now is None else now) // 60
     source = hashlib.sha256(address.encode('utf-8')).hexdigest()
-    with sqlite3.connect(database_path(), timeout=3) as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS api_rate_windows (
-            window INTEGER NOT NULL,
-            source TEXT NOT NULL,
-            count INTEGER NOT NULL,
-            PRIMARY KEY(window, source))""")
+    with service_connection(database_path(), timeout=3) as db:
+        if not postgres_runtime():
+            db.execute("""CREATE TABLE IF NOT EXISTS api_rate_windows (
+                window INTEGER NOT NULL,
+                source TEXT NOT NULL,
+                count INTEGER NOT NULL,
+                PRIMARY KEY(window, source))""")
         db.execute('BEGIN IMMEDIATE')
         db.execute('DELETE FROM api_rate_windows WHERE window < ?', (window,))
         def count(key):
@@ -160,7 +163,7 @@ class APIProtection:
         try:
             try:
                 allowed = await asyncio.to_thread(reserve_request, address)
-            except sqlite3.Error:
+            except (sqlite3.Error, psycopg.Error, RuntimeError):
                 return await reject(503, 'Request protection temporarily unavailable.')
             if not allowed:
                 return await reject(429, 'Request limit reached. Try again shortly.')

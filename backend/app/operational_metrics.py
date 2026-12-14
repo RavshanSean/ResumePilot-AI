@@ -3,6 +3,7 @@ import sqlite3
 import time
 import logging
 from app.auth import database_path
+from app.runtime_database import postgres_runtime, service_connection
 
 
 def record(kind, outcome, provider=None, usage=None):
@@ -11,12 +12,14 @@ def record(kind, outcome, provider=None, usage=None):
         def count(key):
             value = usage.get(key)
             return value if type(value) is int and 0 <= value <= 1000000000 else None
-        with sqlite3.connect(database_path(), timeout=3) as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS operational_events (
-                id INTEGER PRIMARY KEY, created_at INTEGER NOT NULL,
-                kind TEXT NOT NULL, outcome TEXT NOT NULL, provider TEXT,
-                input_tokens INTEGER, output_tokens INTEGER)""")
-            db.execute("CREATE INDEX IF NOT EXISTS operational_events_time ON operational_events(created_at)")
+        with service_connection(database_path(), timeout=3) as db:
+            if not postgres_runtime():
+                db.execute("""CREATE TABLE IF NOT EXISTS operational_events (
+                    id INTEGER PRIMARY KEY, created_at INTEGER NOT NULL,
+                    kind TEXT NOT NULL, outcome TEXT NOT NULL, provider TEXT,
+                    input_tokens INTEGER, output_tokens INTEGER)""")
+            if not postgres_runtime():
+                db.execute("CREATE INDEX IF NOT EXISTS operational_events_time ON operational_events(created_at)")
             db.execute("DELETE FROM operational_events WHERE created_at < ?", (int(time.time())-90*86400,))
             db.execute("INSERT INTO operational_events(created_at,kind,outcome,provider,input_tokens,output_tokens) VALUES(?,?,?,?,?,?)",
                        (int(time.time()),kind,outcome,provider,count('prompt_tokens'),count('completion_tokens')))

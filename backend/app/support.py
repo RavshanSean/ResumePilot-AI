@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import current_user, database_path
+from app.runtime_database import postgres_runtime, service_connection
 from app.operational_metrics import record
 from app.diagnostics import capture
 from app.support_tickets import create_ticket, set_delivery
@@ -38,18 +39,16 @@ class SupportRequest(BaseModel):
 
 def reserve_request(user_id):
     now = int(time.time())
-    db = sqlite3.connect(database_path(), timeout=10)
+    with service_connection(database_path(), timeout=10) as db:
+        if not postgres_runtime():
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS support_attempts (
+                    id INTEGER PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+            """)
 
-    try:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS support_attempts (
-                id INTEGER PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                created_at INTEGER NOT NULL
-            )
-        """)
-
-        db.commit()
         db.execute("BEGIN IMMEDIATE")
 
         db.execute(
@@ -85,10 +84,7 @@ def reserve_request(user_id):
             (user_id, now),
         )
 
-        db.commit()
 
-    finally:
-        db.close()
 
 
 def deliver_email(payload):
