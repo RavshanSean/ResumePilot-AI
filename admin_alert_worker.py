@@ -9,7 +9,15 @@ from pathlib import Path
 def security_signals(db, now):
     from datetime import datetime, timezone
     alerts=[]
-    tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if isinstance(db, sqlite3.Connection):
+        catalog = "SELECT name FROM sqlite_master WHERE type='table'"
+    else:
+        catalog = (
+            "SELECT table_name FROM information_schema.tables "
+            "WHERE table_schema=current_schema() "
+            "AND table_type='BASE TABLE'"
+        )
+    tables = {r[0] for r in db.execute(catalog)}
     if 'operational_events' in tables:
         for outcome,label in [('unavailable','Recent antivirus availability failure'),('stale_signatures','Recent outdated antivirus signatures'),('blocked','Recent malware protection rejection')]:
             if db.execute("SELECT 1 FROM operational_events WHERE kind='malware_scan' AND outcome=? AND created_at BETWEEN ? AND ? LIMIT 1",(outcome,now-900,now)).fetchone():

@@ -14,9 +14,7 @@ def postgres_enabled():
 def admin_database(write=False):
     if postgres_enabled():
         from app.postgres_adapter import connection
-        with connection() as db:
-            if not write:
-                db.execute("SET TRANSACTION READ ONLY")
+        with connection(write=write) as db:
             yield db
     else:
         mode = "rw" if write else "ro"
@@ -67,6 +65,10 @@ def reporting_sql(statement):
         "to_char(to_timestamp(day::bigint*86400) AT TIME ZONE 'UTC','YYYY-MM-DD')"
     )
     statement = statement.replace("instr(", "strpos(")
+    statement = statement.replace(
+        "round(avg(duration_ms),1)",
+        "round(avg(duration_ms)::numeric,1)::double precision"
+    )
     statement = statement.replace(
         "ORDER BY rowid DESC",
         "ORDER BY created_at DESC, key DESC"
@@ -411,8 +413,10 @@ def manage(payload):
     if not isinstance(uid,str) or not 1<=len(uid)<=64 or action not in ('add','deduct','suspend','reactivate','logout') or not isinstance(reason,str) or not 1<=len(reason.strip())<=500 or not isinstance(key,str) or not 16<=len(key)<=80 or type(amount) is not int or (action in ('add','deduct') and not 1<=amount<=100000): raise ValueError('Invalid action')
     with admin_database(write=True) as db:
         db.execute('BEGIN IMMEDIATE')
-        db.execute('CREATE TABLE IF NOT EXISTS admin_suspensions(user_id TEXT PRIMARY KEY)')
-        db.execute('CREATE TABLE IF NOT EXISTS admin_audit(key TEXT PRIMARY KEY,user_id TEXT,action TEXT,reason TEXT,amount INTEGER,before_value INTEGER,after_value INTEGER,created_at INTEGER)')
+        if not postgres_enabled():
+            db.execute('CREATE TABLE IF NOT EXISTS admin_suspensions(user_id TEXT PRIMARY KEY)')
+        if not postgres_enabled():
+            db.execute('CREATE TABLE IF NOT EXISTS admin_audit(key TEXT PRIMARY KEY,user_id TEXT,action TEXT,reason TEXT,amount INTEGER,before_value INTEGER,after_value INTEGER,created_at INTEGER)')
         if not postgres_enabled():
             db.execute("CREATE TRIGGER IF NOT EXISTS admin_block_session BEFORE INSERT ON sessions WHEN EXISTS(SELECT 1 FROM admin_suspensions WHERE user_id=NEW.user_id) BEGIN SELECT RAISE(ABORT,'Account suspended'); END")
         if not db.execute('SELECT 1 FROM users WHERE id=?',(uid,)).fetchone(): raise ValueError('Unknown customer')

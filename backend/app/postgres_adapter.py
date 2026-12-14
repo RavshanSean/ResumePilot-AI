@@ -56,14 +56,17 @@ class Connection:
         self.db.rollback()
 
 @contextmanager
-def connection():
+def connection(write=True):
     if os.getenv("RESUMEPILOT_POSTGRES_ENABLED") != "1":
         raise RuntimeError("PostgreSQL integration disabled.")
     # All cooperating transactions take the same lock, including implicit writes.
     # This is deliberately conservative and is not a scalable final design.
     with psycopg.connect(**configuration()) as db:
+        if not write:
+            db.execute("SET TRANSACTION READ ONLY")
         db.execute("SET LOCAL statement_timeout = '30s'")
         db.execute("SET LOCAL lock_timeout = '10s'")
         db.execute(sql.SQL('SET LOCAL search_path TO {}, pg_catalog').format(sql.Identifier('migration_rehearsal')))
-        db.execute('SELECT pg_advisory_xact_lock(73482019)')
+        if write:
+            db.execute('SELECT pg_advisory_xact_lock(73482019)')
         yield Connection(db)
