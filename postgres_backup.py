@@ -17,11 +17,11 @@ def pg(command, *args, **kwargs):
 
 def backup():
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
-    final = ROOT / f'rehearsal-{stamp}.dump'
+    final = ROOT / f'cutover-{stamp}.dump'
     fd, name = tempfile.mkstemp(dir=ROOT, suffix='.partial')
     try:
         with os.fdopen(fd,'wb') as out:
-            pg('pg_dump','-U','resumepilot','-d','resumepilot','-Fc','--schema=migration_rehearsal','--no-owner','--no-acl',stdout=out)
+            pg('pg_dump','-U','resumepilot','-d','resumepilot_cutover','-Fc','--schema=migration_rehearsal','--no-owner','--no-acl',stdout=out)
             out.flush(); os.fsync(out.fileno())
         with open(name,'rb') as src:
             pg('pg_restore','--list',stdin=src,stdout=subprocess.DEVNULL)
@@ -50,7 +50,7 @@ def main():
         path=backup()
         if a.verify_restore: restore(path)
         cutoff=dt.datetime.now().timestamp()-30*86400
-        for old in ROOT.glob('rehearsal-*.dump'):
+        for old in ROOT.glob('cutover-*.dump'):
             if old != path and old.is_file() and not old.is_symlink() and old.stat().st_mtime < cutoff: old.unlink()
     print('ALL REQUESTED BACKUP CHECKS PASSED',flush=True)
 
