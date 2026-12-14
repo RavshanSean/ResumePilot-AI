@@ -75,25 +75,25 @@ def reserve_request(address, now=None):
     with service_connection(database_path(), timeout=3) as db:
         if not postgres_runtime():
             db.execute("""CREATE TABLE IF NOT EXISTS api_rate_windows (
-                window INTEGER NOT NULL,
+                "window" INTEGER NOT NULL,
                 source TEXT NOT NULL,
                 count INTEGER NOT NULL,
-                PRIMARY KEY(window, source))""")
+                PRIMARY KEY("window", source))""")
         db.execute('BEGIN IMMEDIATE')
-        db.execute('DELETE FROM api_rate_windows WHERE window < ?', (window,))
+        db.execute('DELETE FROM api_rate_windows WHERE "window" < ?', (window,))
         def count(key):
-            row = db.execute('SELECT count FROM api_rate_windows WHERE window=? AND source=?',
+            row = db.execute('SELECT count FROM api_rate_windows WHERE "window"=? AND source=?',
                              (window, key)).fetchone()
             return row[0] if row else 0
         if count('*') >= GLOBAL_LIMIT or count(source) >= SOURCE_LIMIT:
             return False
         sources = db.execute("""SELECT COUNT(*) FROM api_rate_windows
-                                WHERE window=? AND source != '*' """, (window,)).fetchone()[0]
+                                WHERE "window"=? AND source != '*' """, (window,)).fetchone()[0]
         if sources >= MAX_SOURCES and count(source) == 0:
             return False
         for key in ('*', source):
-            db.execute("""INSERT INTO api_rate_windows(window,source,count) VALUES(?,?,1)
-                          ON CONFLICT(window,source) DO UPDATE SET count=count+1""",
+            db.execute("""INSERT INTO api_rate_windows("window",source,count) VALUES(?,?,1)
+                          ON CONFLICT("window",source) DO UPDATE SET count=api_rate_windows.count+1""",
                        (window, key))
         return True
 
