@@ -10,6 +10,7 @@ import secrets
 import stat
 import time
 from app.auth import connection, database_path
+from app.storage_limits import enforce_quota
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 DEFAULT_TTL_SECONDS = 3600
@@ -92,12 +93,16 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
     _validate(filename, data, ttl_seconds)
     now = int(time.time()) if now is None else int(now)
     mode = storage_backend()
+    with connection() as db:
+        enforce_quota(db, user_id, len(data))
     if mode == 's3':
         file_id = secrets.token_hex(24)
         digest = hashlib.sha256(data).hexdigest()
         _s3().put_object(file_id, data)
         try:
             with connection() as db:
+                db.execute('BEGIN IMMEDIATE')
+                enforce_quota(db, user_id, len(data))
                 db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at) VALUES(?,?,?,?,?,?,?)',
                            (file_id,user_id,filename,digest,len(data),now,now+ttl_seconds))
         except BaseException:
@@ -122,6 +127,8 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
             stream.flush()
             os.fsync(stream.fileno())
         with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            enforce_quota(db, user_id, len(data))
             db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at) VALUES(?,?,?,?,?,?,?)',
                        (file_id,user_id,filename,hashlib.sha256(data).hexdigest(),len(data),now,now+ttl_seconds))
     except BaseException:
