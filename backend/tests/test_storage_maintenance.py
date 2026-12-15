@@ -110,6 +110,7 @@ from unittest.mock import Mock
 from app import storage_maintenance as maintenance
 
 def test_maintenance_cycle(monkeypatch):
+    monkeypatch.setenv("RESUMEPILOT_STORAGE_LIFECYCLE", "1")
     expired = Mock(return_value=5)
     temporary = Mock(return_value={"deleted": 3})
     saved = Mock(return_value={"deleted": 2})
@@ -141,3 +142,9 @@ def test_maintenance_cycle(monkeypatch):
     expired.assert_called_once_with(limit=100)
     temporary.assert_called_once_with(limit=10)
     saved.assert_called_once_with(limit=10)
+
+
+def test_extended_maintenance_disabled(monkeypatch):
+    monkeypatch.delenv("RESUMEPILOT_STORAGE_LIFECYCLE", raising=False)
+    with pytest.raises(RuntimeError):
+        maintenance.maintenance_cycle()
