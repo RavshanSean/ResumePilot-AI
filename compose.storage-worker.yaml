@@ -1,0 +1,38 @@
+services:
+  storage-maintenance:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.deploy
+    container_name: resumepilot-storage-maintenance
+    command: ["python", "-B", "-m", "app.storage_maintenance"]
+    env_file:
+      - ${HOME}/ResumePilot-Private/postgres-cutover.env
+      - ${HOME}/ResumePilot-Private/storage-app.env
+    environment:
+      RESUMEPILOT_DATABASE: /data/staging.sqlite
+      RESUMEPILOT_TEMP_STORAGE: /data/private
+      RESUMEPILOT_STORAGE_LIFECYCLE: "1"
+      RESUMEPILOT_TEMP_STORAGE_BACKEND: s3
+      RESUMEPILOT_SAVED_STORAGE_BACKEND: s3
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - staging_data:/data
+    networks:
+      - postgres_private
+      - storage_private
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 32
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
