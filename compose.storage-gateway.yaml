@@ -1,0 +1,30 @@
+services:
+  storage-gateway:
+    image: nginx:stable-alpine
+    container_name: resumepilot-storage-gateway
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    user: "101:101"
+    volumes:
+      - ./infrastructure/storage/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - storage_private
+      - storage_clients
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+
+networks:
+  storage_private:
+    external: true
+    name: resumepilot-storage-private
+  storage_clients:
+    internal: true
+    name: resumepilot-storage-clients
