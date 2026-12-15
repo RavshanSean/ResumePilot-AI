@@ -5,8 +5,7 @@ services:
     command:
       - mini
       - -dir=/data
-      - -admin.allowInsecureBind=false
-      - -webdav.allowInsecureBind=false
+      - -bucket=resumepilot-private
     env_file:
       - ${HOME}/ResumePilot-Private/seaweed-storage.env
     restart: unless-stopped
