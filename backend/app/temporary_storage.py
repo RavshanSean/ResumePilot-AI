@@ -108,7 +108,7 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
     mode = storage_backend()
     with connection() as db:
         enforce_quota(db, user_id, len(data))
-    if mode == 's3':
+    if mode == 's3' and not _postgres_runtime():
         file_id = secrets.token_hex(24)
         digest = hashlib.sha256(data).hexdigest()
         _s3().put_object(file_id, data)
@@ -126,6 +126,43 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
                 # the failed database transaction or claim success.
                 pass
             raise
+        return file_id
+    if mode == 's3':
+        if not durable_lifecycle_enabled():
+            raise RuntimeError('S3 requires durable storage lifecycle.')
+
+        file_id = secrets.token_hex(24)
+        digest = hashlib.sha256(data).hexdigest()
+
+        with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            enforce_quota(db, user_id, len(data))
+            db.execute(
+                """INSERT INTO storage_write_intents
+                (file_id,namespace,byte_count,created_at)
+                VALUES (?,?,?,?)""",
+                (file_id, 'temporary', len(data), int(time.time()))
+            )
+
+        _s3().put_object(file_id, data)
+
+        with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            enforce_quota(db, user_id, len(data))
+            db.execute(
+                """INSERT INTO temporary_resume_files
+                (file_id,user_id,filename,sha256,byte_count,
+                created_at,expires_at,storage_backend)
+                VALUES (?,?,?,?,?,?,?,?)""",
+                (file_id,user_id,filename,digest,
+                 len(data),now,now+ttl_seconds,mode)
+            )
+            db.execute(
+                """DELETE FROM storage_write_intents
+                WHERE namespace=? AND file_id=?""",
+                ('temporary', file_id)
+            )
+
         return file_id
     from app.storage_capacity_guard import enforce_local_capacity
     enforce_local_capacity(len(data))

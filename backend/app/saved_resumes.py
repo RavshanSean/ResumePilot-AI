@@ -41,7 +41,36 @@ def saved_storage_backend():
     return mode
 
 
-def insert_saved_original(db, fid, user_id, filename, data):
+def prepare_saved_original(fid, data):
+    """Stage S3 outside any caller-held database transaction.
+
+    The committed write intent survives failed uploads and rolled-back metadata
+    transactions. A verified offline reconciler handles abandoned objects.
+    """
+    if saved_storage_backend() != "s3" or not _postgres_runtime():
+        return False
+
+    from app.persistent_objects import object_key, put_original
+    object_key(fid)  # Reject invalid object IDs before recording an intent.
+    if not isinstance(data, bytes) or not 0 < len(data) <= 10 * 1024 * 1024:
+        raise ValueError("Invalid saved original.")
+
+    with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT INTO storage_write_intents "
+            "(file_id,namespace,byte_count,created_at) "
+            "VALUES (?,?,?,?)",
+            (fid, "saved", len(data), int(time.time())),
+        )
+
+    # Do not erase a committed intent after a storage failure: the server may
+    # have received the object even when the client saw a network exception.
+    put_original(fid, data)
+    return True
+
+
+def insert_saved_original(db, fid, user_id, filename, data, *, prepared=False):
     """Shared insertion path for manual and automatic archival."""
     _validate(filename, data, 1)
 
@@ -59,9 +88,14 @@ def insert_saved_original(db, fid, user_id, filename, data):
     mode = saved_storage_backend()
 
     if mode == "s3":
-        from app.persistent_objects import put_original
-
-        digest = put_original(fid, data)
+        if _postgres_runtime():
+            if not prepared:
+                raise RuntimeError("Persistent S3 write must be staged before DB transaction.")
+            digest = hashlib.sha256(data).hexdigest()
+        else:
+            # Preserve existing SQLite test and development behavior.
+            from app.persistent_objects import put_original
+            digest = put_original(fid, data)
 
         db.execute(
             "INSERT INTO saved_resumes "
@@ -73,6 +107,14 @@ def insert_saved_original(db, fid, user_id, filename, data):
                 digest, len(data), int(time.time()), "s3"
             )
         )
+        if prepared:
+            removed = db.execute(
+                "DELETE FROM storage_write_intents "
+                "WHERE namespace=? AND file_id=?",
+                ("saved", fid),
+            ).rowcount
+            if removed != 1:
+                raise RuntimeError("Persistent S3 write intent missing.")
         return
 
     db.execute(
@@ -91,9 +133,10 @@ def save_resume(user_id, filename, data):
     enabled()
     _validate(filename, data, 1)
     fid = secrets.token_hex(24)
+    prepared = prepare_saved_original(fid, data)
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        insert_saved_original(db, fid, user_id, filename, data)
+        insert_saved_original(db, fid, user_id, filename, data, prepared=prepared)
     return fid
 
 

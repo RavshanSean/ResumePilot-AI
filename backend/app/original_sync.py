@@ -3,7 +3,7 @@ import hashlib
 import secrets
 import time
 from app.auth import connection
-from app.saved_resumes import enabled, insert_saved_original
+from app.saved_resumes import enabled, insert_saved_original, prepare_saved_original
 from app.temporary_storage import read_resume, _validate
 
 
@@ -52,14 +52,15 @@ def sync_originals(user_id, request_id):
                 continue
         name, data = read_resume(user_id, source)
         _validate(name,data,1)
+        fid = secrets.token_hex(24)
+        prepared = prepare_saved_original(fid, data)
         with connection() as db:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('SELECT 1 FROM saved_job_originals WHERE user_id=? AND request_id=? AND position=? UNION ALL SELECT 1 FROM deleted_job_originals WHERE user_id=? AND request_id=? AND position=?', (user_id,request_id,position,user_id,request_id,position)).fetchone():
                 continue
             if not db.execute("SELECT 1 FROM analysis_batches WHERE user_id=? AND request_id=? AND state='completed'", (user_id,request_id)).fetchone():
                 raise LookupError('Completed job unavailable.')
-            fid = secrets.token_hex(24)
-            insert_saved_original(db, fid, user_id, name, data)
+            insert_saved_original(db, fid, user_id, name, data, prepared=prepared)
             db.execute('INSERT INTO saved_job_originals VALUES (?,?,?,?)',(user_id,request_id,position,fid))
             added += 1
     return added
