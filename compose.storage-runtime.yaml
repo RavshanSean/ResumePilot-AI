@@ -1,0 +1,15 @@
+services:
+  backend:
+    env_file:
+      - ${HOME}/ResumePilot-Private/storage-app.env
+    environment:
+      RESUMEPILOT_TEMP_STORAGE_BACKEND: s3
+      RESUMEPILOT_SAVED_STORAGE_BACKEND: s3
+      RESUMEPILOT_STORAGE_LIFECYCLE: "1"
+    networks:
+      - storage_private
+
+networks:
+  storage_private:
+    external: true
+    name: resumepilot-storage-private
