@@ -66,6 +66,19 @@ def initialize_temporary_storage():
             expires_at INTEGER NOT NULL,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
         )""")
+        columns = {
+            row['name']
+            for row in db.execute(
+                'PRAGMA table_info(temporary_resume_files)'
+            ).fetchall()
+        }
+        if 'storage_backend' not in columns:
+            db.execute(
+                "ALTER TABLE temporary_resume_files "
+                "ADD COLUMN storage_backend TEXT NOT NULL "
+                "DEFAULT 'local' "
+                "CHECK(storage_backend IN ('local','s3'))"
+            )
         db.execute('CREATE INDEX IF NOT EXISTS temporary_resume_expiry_idx ON temporary_resume_files(expires_at)')
 
 
@@ -103,8 +116,8 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
             with connection() as db:
                 db.execute('BEGIN IMMEDIATE')
                 enforce_quota(db, user_id, len(data))
-                db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at) VALUES(?,?,?,?,?,?,?)',
-                           (file_id,user_id,filename,digest,len(data),now,now+ttl_seconds))
+                db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at,storage_backend) VALUES(?,?,?,?,?,?,?,?)',
+                           (file_id,user_id,filename,digest,len(data),now,now+ttl_seconds,mode))
         except BaseException:
             try:
                 _s3().delete_object(file_id)
@@ -129,8 +142,8 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
         with connection() as db:
             db.execute('BEGIN IMMEDIATE')
             enforce_quota(db, user_id, len(data))
-            db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at) VALUES(?,?,?,?,?,?,?)',
-                       (file_id,user_id,filename,hashlib.sha256(data).hexdigest(),len(data),now,now+ttl_seconds))
+            db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at,storage_backend) VALUES(?,?,?,?,?,?,?,?)',
+                       (file_id,user_id,filename,hashlib.sha256(data).hexdigest(),len(data),now,now+ttl_seconds,mode))
     except BaseException:
         target.unlink(missing_ok=True)
         raise
@@ -141,11 +154,11 @@ def read_resume(user_id, file_id, now=None):
     """Return (original filename, bytes) only to owning account before expiry."""
     now = int(time.time()) if now is None else int(now)
     with connection() as db:
-        row = db.execute('SELECT filename,sha256,byte_count FROM temporary_resume_files WHERE file_id=? AND user_id=? AND expires_at>?',
+        row = db.execute('SELECT filename,sha256,byte_count,storage_backend FROM temporary_resume_files WHERE file_id=? AND user_id=? AND expires_at>?',
                          (file_id,user_id,now)).fetchone()
     if row is None:
         raise FileNotFoundError('Resume unavailable or expired.')
-    if storage_backend() == 's3':
+    if row['storage_backend'] == 's3':
         return row['filename'], _s3().read_object(file_id, row['byte_count'], row['sha256'])
     target = _path(storage_root(),file_id)
     flags = os.O_RDONLY
@@ -175,7 +188,7 @@ def cleanup_expired(now=None, limit=100):
     removed = 0
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        rows = db.execute('SELECT f.file_id FROM temporary_resume_files f WHERE f.expires_at<=? AND NOT EXISTS(SELECT 1 FROM analysis_job_inputs i WHERE i.file_id=f.file_id) ORDER BY f.expires_at,f.file_id LIMIT ?', (now,limit)).fetchall()
+        rows = db.execute('SELECT f.file_id FROM temporary_resume_files f WHERE f.storage_backend=\'local\' AND f.expires_at<=? AND NOT EXISTS(SELECT 1 FROM analysis_job_inputs i WHERE i.file_id=f.file_id) ORDER BY f.expires_at,f.file_id LIMIT ?', (now,limit)).fetchall()
         for row in rows:
             target = _path(root,row['file_id'])
             # Unlinking a symlink removes the link, never its target.
@@ -186,33 +199,31 @@ def cleanup_expired(now=None, limit=100):
 
 
 def delete_resume(user_id, file_id):
-    """Idempotently remove one owned staged file and its metadata.
-
-    Never accept a filesystem path from callers.
-    """
-    mode = storage_backend()
-    if mode == 's3':
-        # Preserve relational integrity: delete the metadata transaction
-        # first. An object deletion failure leaves an orphan for an eventual
-        # reconciliation job rather than a live DB row pointing to absent data.
-        with connection() as db:
-            db.execute('BEGIN IMMEDIATE')
-            deleted = db.execute('DELETE FROM temporary_resume_files WHERE user_id=? AND file_id=?',
-                                 (user_id, file_id))
-        if deleted.rowcount == 0:
-            return False
-        _s3().delete_object(file_id)
-        return True
-    root = storage_root()
+    """Remove an owned file using its recorded storage location."""
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        row = db.execute('SELECT 1 FROM temporary_resume_files WHERE user_id=? AND file_id=?',
-                         (user_id, file_id)).fetchone()
+        row = db.execute(
+            'SELECT storage_backend FROM temporary_resume_files '
+            'WHERE user_id=? AND file_id=?',
+            (user_id, file_id)
+        ).fetchone()
+
         if row is None:
             return False
-        # DB references must be removed before unlink. Failed unlink leaves an
-        # orphan that a separate controlled maintenance pass can reconcile.
-        db.execute('DELETE FROM temporary_resume_files WHERE user_id=? AND file_id=?',
-                   (user_id, file_id))
-    _path(root, file_id).unlink(missing_ok=True)
+
+        mode = row['storage_backend']
+
+        db.execute(
+            'DELETE FROM temporary_resume_files '
+            'WHERE user_id=? AND file_id=?',
+            (user_id, file_id)
+        )
+
+    if mode == 's3':
+        _s3().delete_object(file_id)
+    elif mode == 'local':
+        _path(storage_root(), file_id).unlink(missing_ok=True)
+    else:
+        raise RuntimeError('Unknown stored file location.')
+
     return True
