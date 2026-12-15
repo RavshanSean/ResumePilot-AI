@@ -33,16 +33,51 @@ def enabled():
     initialize_saved_resumes()
 
 
+
+def saved_storage_backend():
+    mode = os.getenv("RESUMEPILOT_SAVED_STORAGE_BACKEND", "database")
+    if mode not in ("database", "s3"):
+        raise RuntimeError("Invalid saved storage backend.")
+    return mode
+
+
+def insert_saved_original(db, fid, user_id, filename, data):
+    """Shared insertion path for manual and automatic archival."""
+    _validate(filename, data, 1)
+
+    count, size = db.execute(
+        "SELECT COUNT(*), COALESCE(SUM(byte_count),0) "
+        "FROM saved_resumes WHERE user_id=?",
+        (user_id,)
+    ).fetchone()
+
+    if count >= 20000 or size + len(data) > 20 * 1024**3:
+        raise ValueError("Saved resume quota exceeded.")
+
+    # Keep the existing transactional database implementation
+    # until the persistent S3 lifecycle is verified.
+    if saved_storage_backend() != "database":
+        raise RuntimeError("Persistent S3 activation pending.")
+
+    db.execute(
+        "INSERT INTO saved_resumes "
+        "(file_id,user_id,filename,data,sha256,byte_count,created_at) "
+        "VALUES (?,?,?,?,?,?,?)",
+        (
+            fid, user_id, filename, data,
+            hashlib.sha256(data).hexdigest(),
+            len(data), int(time.time())
+        )
+    )
+
+
 def save_resume(user_id, filename, data):
     enabled()
     _validate(filename, data, 1)
     fid = secrets.token_hex(24)
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
-        count, size = db.execute('SELECT COUNT(*), COALESCE(SUM(byte_count),0) FROM saved_resumes WHERE user_id=?', (user_id,)).fetchone()
-        if count >= 20000 or size + len(data) > 20 * 1024**3:
-            raise ValueError('Saved resume quota exceeded.')
-        db.execute('INSERT INTO saved_resumes VALUES (?,?,?,?,?,?,?)', (fid,user_id,filename,data,hashlib.sha256(data).hexdigest(),len(data),int(time.time())))
+        insert_saved_original(db, fid, user_id, filename, data)
     return fid
 
 

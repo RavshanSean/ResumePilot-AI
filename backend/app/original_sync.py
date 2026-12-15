@@ -3,7 +3,7 @@ import hashlib
 import secrets
 import time
 from app.auth import connection
-from app.saved_resumes import enabled
+from app.saved_resumes import enabled, insert_saved_original
 from app.temporary_storage import read_resume, _validate
 
 
@@ -58,11 +58,8 @@ def sync_originals(user_id, request_id):
                 continue
             if not db.execute("SELECT 1 FROM analysis_batches WHERE user_id=? AND request_id=? AND state='completed'", (user_id,request_id)).fetchone():
                 raise LookupError('Completed job unavailable.')
-            count, size = db.execute('SELECT COUNT(*),COALESCE(SUM(byte_count),0) FROM saved_resumes WHERE user_id=?',(user_id,)).fetchone()
-            if count >= 20000 or size+len(data)>20*1024**3:
-                raise ValueError('Saved resume quota exceeded.')
             fid = secrets.token_hex(24)
-            db.execute('INSERT INTO saved_resumes VALUES (?,?,?,?,?,?,?)',(fid,user_id,name,data,hashlib.sha256(data).hexdigest(),len(data),int(time.time())))
+            insert_saved_original(db, fid, user_id, name, data)
             db.execute('INSERT INTO saved_job_originals VALUES (?,?,?,?)',(user_id,request_id,position,fid))
             added += 1
     return added
