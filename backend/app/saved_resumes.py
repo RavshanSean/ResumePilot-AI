@@ -56,8 +56,24 @@ def insert_saved_original(db, fid, user_id, filename, data):
 
     # Keep the existing transactional database implementation
     # until the persistent S3 lifecycle is verified.
-    if saved_storage_backend() != "database":
-        raise RuntimeError("Persistent S3 activation pending.")
+    mode = saved_storage_backend()
+
+    if mode == "s3":
+        from app.persistent_objects import put_original
+
+        digest = put_original(fid, data)
+
+        db.execute(
+            "INSERT INTO saved_resumes "
+            "(file_id,user_id,filename,data,sha256,"
+            "byte_count,created_at,storage_backend) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (
+                fid, user_id, filename, b"",
+                digest, len(data), int(time.time()), "s3"
+            )
+        )
+        return
 
     db.execute(
         "INSERT INTO saved_resumes "
