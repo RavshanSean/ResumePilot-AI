@@ -5,6 +5,7 @@ services:
     command:
       - mini
       - -dir=/data
+      - -s3.config=/etc/seaweedfs/identities.json
       - -bucket=resumepilot-private
     env_file:
       - ${HOME}/ResumePilot-Private/seaweed-storage.env
@@ -16,6 +17,7 @@ services:
       - no-new-privileges:true
     volumes:
       - object_storage:/data
+      - ${HOME}/ResumePilot-Private/storage-identities.json:/etc/seaweedfs/identities.json:ro
     networks:
       - storage_private
 
