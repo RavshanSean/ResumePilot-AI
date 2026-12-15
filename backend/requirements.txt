@@ -8,3 +8,4 @@ psycopg[binary]>=3.2,<4
 httpx>=0.28,<1
 pytest>=8,<10
 stripe>=11,<15
+boto3>=1.35,<2

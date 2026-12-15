@@ -1,0 +1,31 @@
+services:
+  object-storage:
+    image: chrislusf/seaweedfs:4.54
+    container_name: resumepilot-object-storage
+    command:
+      - mini
+      - -dir=/data
+      - -admin.allowInsecureBind=false
+      - -webdav.allowInsecureBind=false
+    env_file:
+      - ${HOME}/ResumePilot-Private/seaweed-storage.env
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - object_storage:/data
+    networks:
+      - storage_private
+
+networks:
+  storage_private:
+    external: true
+    name: resumepilot-storage-private
+
+volumes:
+  object_storage:
+    external: true
+    name: resumepilot-object-storage
