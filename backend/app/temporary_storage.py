@@ -17,6 +17,19 @@ MAX_TTL_SECONDS = 24 * 3600
 
 
 
+def storage_backend():
+    """Explicit opt-in. Fail closed for unknown values."""
+    mode = os.environ.get('RESUMEPILOT_TEMP_STORAGE_BACKEND', 'local')
+    if mode not in ('local', 's3'):
+        raise RuntimeError('Unsupported temporary storage backend.')
+    return mode
+
+
+def _s3():
+    from app import object_storage
+    return object_storage
+
+
 def _postgres_runtime():
     import os
     return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
@@ -78,6 +91,24 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
     """Create a private file and scoped metadata; return opaque ID, never a path."""
     _validate(filename, data, ttl_seconds)
     now = int(time.time()) if now is None else int(now)
+    mode = storage_backend()
+    if mode == 's3':
+        file_id = secrets.token_hex(24)
+        digest = hashlib.sha256(data).hexdigest()
+        _s3().put_object(file_id, data)
+        try:
+            with connection() as db:
+                db.execute('INSERT INTO temporary_resume_files(file_id,user_id,filename,sha256,byte_count,created_at,expires_at) VALUES(?,?,?,?,?,?,?)',
+                           (file_id,user_id,filename,digest,len(data),now,now+ttl_seconds))
+        except BaseException:
+            try:
+                _s3().delete_object(file_id)
+            except Exception:
+                # Leave a storage orphan for later reconciliation; never hide
+                # the failed database transaction or claim success.
+                pass
+            raise
+        return file_id
     root = storage_root()
     file_id = secrets.token_hex(24)
     target = _path(root, file_id)
@@ -107,6 +138,8 @@ def read_resume(user_id, file_id, now=None):
                          (file_id,user_id,now)).fetchone()
     if row is None:
         raise FileNotFoundError('Resume unavailable or expired.')
+    if storage_backend() == 's3':
+        return row['filename'], _s3().read_object(file_id, row['byte_count'], row['sha256'])
     target = _path(storage_root(),file_id)
     flags = os.O_RDONLY
     if hasattr(os,'O_NOFOLLOW'):
@@ -129,6 +162,8 @@ def cleanup_expired(now=None, limit=100):
     now = int(time.time()) if now is None else int(now)
     if type(limit) is not int or not 1 <= limit <= 1000:
         raise ValueError('Cleanup limit must be between 1 and 1000.')
+    if storage_backend() == 's3':
+        raise RuntimeError('S3 expiry cleanup requires storage-location migration and reconciliation.')
     root = storage_root()
     removed = 0
     with connection() as db:
@@ -148,6 +183,19 @@ def delete_resume(user_id, file_id):
 
     Never accept a filesystem path from callers.
     """
+    mode = storage_backend()
+    if mode == 's3':
+        # Preserve relational integrity: delete the metadata transaction
+        # first. An object deletion failure leaves an orphan for an eventual
+        # reconciliation job rather than a live DB row pointing to absent data.
+        with connection() as db:
+            db.execute('BEGIN IMMEDIATE')
+            deleted = db.execute('DELETE FROM temporary_resume_files WHERE user_id=? AND file_id=?',
+                                 (user_id, file_id))
+        if deleted.rowcount == 0:
+            return False
+        _s3().delete_object(file_id)
+        return True
     root = storage_root()
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
