@@ -89,13 +89,43 @@ def save_from_temporary(user_id, file_id):
 
 def read_saved_resume(user_id, file_id):
     enabled()
+
     with connection() as db:
-        row = db.execute('SELECT filename,data,sha256,byte_count FROM saved_resumes WHERE user_id=? AND file_id=?', (user_id,file_id)).fetchone()
+        columns = {
+            row["name"]
+            for row in db.execute(
+                "PRAGMA table_info(saved_resumes)"
+            ).fetchall()
+        }
+
+        location = (
+            "storage_backend"
+            if "storage_backend" in columns
+            else "'database' AS storage_backend"
+        )
+
+        row = db.execute(
+            "SELECT filename,data,sha256,byte_count,"
+            + location +
+            " FROM saved_resumes WHERE user_id=? AND file_id=?",
+            (user_id, file_id)
+        ).fetchone()
+
     if row is None:
-        raise FileNotFoundError('Saved resume unavailable.')
-    name, data, digest, size = row
+        raise FileNotFoundError("Saved resume unavailable.")
+
+    name, data, digest, size, mode = row
+
+    if mode == "s3":
+        from app.persistent_objects import read_original
+        return name, read_original(file_id, size, digest)
+
+    if mode != "database":
+        raise RuntimeError("Unknown saved storage location.")
+
     if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
-        raise OSError('Saved resume integrity check failed.')
+        raise OSError("Saved resume integrity check failed.")
+
     return name, data
 
 
