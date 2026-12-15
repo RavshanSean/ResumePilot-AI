@@ -177,7 +177,7 @@ def read_resume(user_id, file_id, now=None):
     return row['filename'],data
 
 
-def cleanup_expired(now=None, limit=100):
+def _legacy_cleanup_expired(now=None, limit=100):
     """Delete expired files and metadata. Call only during controlled maintenance."""
     now = int(time.time()) if now is None else int(now)
     if type(limit) is not int or not 1 <= limit <= 1000:
@@ -198,7 +198,7 @@ def cleanup_expired(now=None, limit=100):
     return removed
 
 
-def delete_resume(user_id, file_id):
+def _legacy_delete_resume(user_id, file_id):
     """Remove an owned file using its recorded storage location."""
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -227,3 +227,53 @@ def delete_resume(user_id, file_id):
         raise RuntimeError('Unknown stored file location.')
 
     return True
+
+
+def durable_lifecycle_enabled():
+    return os.getenv("RESUMEPILOT_STORAGE_LIFECYCLE") == "1"
+
+
+def cleanup_expired(now=None, limit=100):
+    if not durable_lifecycle_enabled():
+        return _legacy_cleanup_expired(now, limit)
+
+    now = int(time.time()) if now is None else int(now)
+
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise ValueError("Invalid cleanup limit.")
+
+    with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        rows = db.execute("""
+            SELECT f.file_id
+            FROM temporary_resume_files f
+            WHERE f.expires_at <= ?
+            AND NOT EXISTS (
+                SELECT 1 FROM analysis_job_inputs i
+                WHERE i.file_id=f.file_id
+            )
+            ORDER BY f.expires_at, f.file_id
+            LIMIT ?
+        """, (now, limit)).fetchall()
+
+        removed = 0
+
+        for row in rows:
+            removed += db.execute("""
+                DELETE FROM temporary_resume_files
+                WHERE file_id=? AND expires_at<=?
+            """, (row["file_id"], now)).rowcount
+
+        return removed
+
+
+def delete_resume(user_id, file_id):
+    if not durable_lifecycle_enabled():
+        return _legacy_delete_resume(user_id, file_id)
+
+    with connection() as db:
+        db.execute("BEGIN IMMEDIATE")
+        return db.execute("""
+            DELETE FROM temporary_resume_files
+            WHERE user_id=? AND file_id=?
+        """, (user_id, file_id)).rowcount == 1
