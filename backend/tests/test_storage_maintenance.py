@@ -104,3 +104,40 @@ def test_maintenance_disabled(monkeypatch):
 
     with pytest.raises(RuntimeError):
         maintenance.run_once()
+
+
+from unittest.mock import Mock
+from app import storage_maintenance as maintenance
+
+def test_maintenance_cycle(monkeypatch):
+    expired = Mock(return_value=5)
+    temporary = Mock(return_value={"deleted": 3})
+    saved = Mock(return_value={"deleted": 2})
+    recovery = Mock(return_value={"stale_writes": 0})
+
+    monkeypatch.setattr(
+        maintenance, "cleanup_expired", expired
+    )
+
+    monkeypatch.setattr(
+        maintenance, "process_deletions", temporary
+    )
+
+    monkeypatch.setattr(
+        maintenance, "process_saved_deletions", saved
+    )
+
+    monkeypatch.setattr(
+        maintenance, "recovery_report", recovery
+    )
+
+    result = maintenance.maintenance_cycle()
+
+    assert result["expired"] == 5
+    assert result["temporary_deletions"]["deleted"] == 3
+    assert result["saved_deletions"]["deleted"] == 2
+    assert result["recovery"]["stale_writes"] == 0
+
+    expired.assert_called_once_with(limit=100)
+    temporary.assert_called_once_with(limit=10)
+    saved.assert_called_once_with(limit=10)

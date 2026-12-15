@@ -127,6 +127,8 @@ def store_resume(user_id, filename, data, ttl_seconds=DEFAULT_TTL_SECONDS, now=N
                 pass
             raise
         return file_id
+    from app.storage_capacity_guard import enforce_local_capacity
+    enforce_local_capacity(len(data))
     root = storage_root()
     file_id = secrets.token_hex(24)
     target = _path(root, file_id)

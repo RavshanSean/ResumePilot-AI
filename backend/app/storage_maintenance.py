@@ -41,3 +41,21 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+import logging
+import os
+import time
+
+from app.temporary_storage import cleanup_expired
+from app.storage_deletion_worker import process_deletions
+from app.saved_deletion_worker import process_saved_deletions
+from app.storage_recovery import recovery_report
+
+def maintenance_cycle():
+    return {
+        "expired": cleanup_expired(limit=100),
+        "temporary_deletions": process_deletions(limit=10),
+        "saved_deletions": process_saved_deletions(limit=10),
+        "recovery": recovery_report(),
+    }
