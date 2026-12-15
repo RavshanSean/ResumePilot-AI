@@ -34,3 +34,38 @@ def reconcile_orphans(*, maintenance_confirmed=False, dry_run=True, min_age_seco
             except OSError:
                 failed += 1
     return {'found': found, 'removed': removed, 'failed': failed}
+
+
+import time
+from app.auth import connection
+
+def recovery_report(now=None):
+    now = int(time.time()) if now is None else int(now)
+
+    with connection() as db:
+        pending = db.execute("""
+            SELECT COUNT(*), COALESCE(SUM(byte_count),0)
+            FROM storage_write_intents
+        """).fetchone()
+
+        stale = db.execute("""
+            SELECT COUNT(*)
+            FROM storage_write_intents
+            WHERE created_at <= ?
+        """, (now - 86400,)).fetchone()
+
+        duplicates = db.execute("""
+            SELECT COUNT(*) FROM (
+                SELECT user_id,sha256,byte_count
+                FROM saved_resumes
+                GROUP BY user_id,sha256,byte_count
+                HAVING COUNT(*) > 1
+            ) duplicate_groups
+        """).fetchone()
+
+    return {
+        "pending_writes": int(pending[0]),
+        "pending_bytes": int(pending[1]),
+        "stale_writes": int(stale[0]),
+        "duplicate_groups": int(duplicates[0]),
+    }

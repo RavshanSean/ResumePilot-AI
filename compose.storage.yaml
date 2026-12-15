@@ -1,0 +1,32 @@
+services:
+  object-storage:
+    image: chrislusf/seaweedfs:4.54
+    container_name: resumepilot-object-storage
+    command:
+      - mini
+      - -dir=/data
+      - -s3.config=/etc/seaweedfs/identities.json
+      - -bucket=resumepilot-private
+    env_file:
+      - ${HOME}/ResumePilot-Private/seaweed-storage.env
+    restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - object_storage:/data
+      - ${HOME}/ResumePilot-Private/storage-identities.json:/etc/seaweedfs/identities.json:ro
+    networks:
+      - storage_private
+
+networks:
+  storage_private:
+    external: true
+    name: resumepilot-storage-private
+
+volumes:
+  object_storage:
+    external: true
+    name: resumepilot-object-storage
