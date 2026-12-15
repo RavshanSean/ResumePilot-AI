@@ -9,6 +9,7 @@ services:
       - ${HOME}/ResumePilot-Private/postgres-cutover.env
       - ${HOME}/ResumePilot-Private/storage-app.env
     environment:
+      RESUMEPILOT_S3_ENDPOINT: http://resumepilot-storage-gateway:8333
       RESUMEPILOT_DATABASE: /data/staging.sqlite
       RESUMEPILOT_TEMP_STORAGE: /data/private
       RESUMEPILOT_STORAGE_LIFECYCLE: "1"
@@ -19,7 +20,7 @@ services:
       - staging_data:/data
     networks:
       - postgres_private
-      - storage_private
+      - storage_clients
     restart: unless-stopped
     read_only: true
     cap_drop:

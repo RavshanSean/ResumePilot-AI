@@ -3,13 +3,10 @@ services:
     env_file:
       - ${HOME}/ResumePilot-Private/storage-app.env
     environment:
+      RESUMEPILOT_S3_ENDPOINT: http://resumepilot-storage-gateway:8333
       RESUMEPILOT_TEMP_STORAGE_BACKEND: s3
       RESUMEPILOT_SAVED_STORAGE_BACKEND: s3
       RESUMEPILOT_STORAGE_LIFECYCLE: "1"
     networks:
-      - storage_private
+      - storage_clients
 
-networks:
-  storage_private:
-    external: true
-    name: resumepilot-storage-private
