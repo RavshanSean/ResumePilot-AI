@@ -73,6 +73,81 @@ def check(path, now):
     return alerts
 
 
+
+def postgres_backup_signals(now):
+    alerts = []
+    root = Path(os.getenv(
+        'RESUMEPILOT_POSTGRES_BACKUP_DIR',
+        '/postgres-backups'
+    ))
+
+    try:
+        if not root.is_dir():
+            return ['PostgreSQL backup monitoring unavailable']
+
+        backups = [
+            p for p in root.glob('cutover-*.dump')
+            if p.is_file() and not p.is_symlink()
+            and p.stat().st_size > 0
+        ]
+
+        newest = max(
+            (p.stat().st_mtime for p in backups),
+            default=0
+        )
+
+        if newest > now + 300:
+            alerts.append('PostgreSQL backup timestamp invalid')
+        elif now - newest >= 7 * 3600:
+            alerts.append('No recent PostgreSQL backup within seven hours')
+
+        usage = shutil.disk_usage(root)
+        if usage.free / usage.total < .15:
+            alerts.append('Backup disk free space below 15%')
+
+    except OSError:
+        alerts.append('PostgreSQL backup monitoring unavailable')
+
+    return alerts
+
+
+def storage_lifecycle_signals(now):
+    from app.postgres_adapter import connection
+
+    alerts = []
+
+    try:
+        with connection(write=False) as db:
+            stale = db.execute(
+                "SELECT COUNT(*) FROM storage_write_intents "
+                "WHERE created_at <= ?",
+                (int(now) - 86400,)
+            ).fetchone()[0]
+
+            if stale:
+                alerts.append('Stale storage write intents detected')
+
+            for table in (
+                'storage_deletion_queue',
+                'saved_storage_deletions'
+            ):
+                count = db.execute(
+                    "SELECT COUNT(*) FROM " + table +
+                    " WHERE attempts >= 5 OR created_at <= ?",
+                    (int(now) - 86400,)
+                ).fetchone()[0]
+
+                if count:
+                    alerts.append(
+                        'Storage deletion backlog: ' + table
+                    )
+
+    except Exception:
+        alerts.append('Storage lifecycle monitoring unavailable')
+
+    return alerts
+
+
 def check_postgres(now):
     from app.postgres_adapter import connection
     alerts = []
@@ -82,8 +157,8 @@ def check_postgres(now):
             alerts.extend(security_signals(db, now))
     except Exception:
         alerts.append('PostgreSQL database or security monitoring unavailable')
-    # Host backup and database volume monitoring require separate deployment probes.
-    alerts.append('PostgreSQL backup and disk monitoring not configured')
+    alerts.extend(postgres_backup_signals(now))
+    alerts.extend(storage_lifecycle_signals(now))
     return alerts
 
 
