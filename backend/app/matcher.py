@@ -229,6 +229,10 @@ async def match_resume(
             "response_format": {"type": "json_object"},
             "max_completion_tokens": 1200,
         }
+        if OPENAI_MODEL == "gpt-6-luna":
+            payload["reasoning_effort"] = "none"
+            payload["service_tier"] = "default"
+            payload["store"] = False
     else:
         url = f"{OLLAMA_URL}/api/chat"
         headers = {}
