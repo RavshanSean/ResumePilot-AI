@@ -74,6 +74,32 @@ def check(path, now):
 
 
 
+def _postgres_backup_receipt_signals(now):
+    """Fallback when the private host backup directory is not container-readable."""
+    try:
+        from app.postgres_adapter import connection
+        with connection(write=False) as db:
+            row = db.execute(
+                "SELECT created_at,outcome FROM operational_events "
+                "WHERE kind='postgres_backup' "
+                "AND outcome IN ('verified','verified_low_disk') "
+                "ORDER BY created_at DESC,id DESC LIMIT 1"
+            ).fetchone()
+        if row is None:
+            return ['No recent PostgreSQL backup within seven hours']
+        stamp, outcome = row[0], row[1]
+        alerts = []
+        if stamp > now + 300:
+            alerts.append('PostgreSQL backup timestamp invalid')
+        elif now - stamp >= 7 * 3600:
+            alerts.append('No recent PostgreSQL backup within seven hours')
+        if outcome == 'verified_low_disk':
+            alerts.append('Backup disk free space below 15%')
+        return alerts
+    except Exception:
+        return ['PostgreSQL backup monitoring unavailable']
+
+
 def postgres_backup_signals(now):
     alerts = []
     root = Path(os.getenv(
@@ -81,15 +107,24 @@ def postgres_backup_signals(now):
         '/postgres-backups'
     ))
 
+    def unavailable():
+        if os.getenv('RESUMEPILOT_DATABASE_ENGINE') == 'postgres-rehearsal':
+            return _postgres_backup_receipt_signals(now)
+        return ['PostgreSQL backup monitoring unavailable']
+
     try:
         if not root.is_dir():
-            return ['PostgreSQL backup monitoring unavailable']
+            return unavailable()
 
         backups = [
-            p for p in root.glob('cutover-*.dump')
+            p for p in root.iterdir()
+            if p.name.startswith('cutover-') and p.name.endswith('.dump')
             if p.is_file() and not p.is_symlink()
             and p.stat().st_size > 0
         ]
+
+        if not backups and os.getenv('RESUMEPILOT_DATABASE_ENGINE') == 'postgres-rehearsal':
+            return _postgres_backup_receipt_signals(now)
 
         newest = max(
             (p.stat().st_mtime for p in backups),
@@ -106,7 +141,7 @@ def postgres_backup_signals(now):
             alerts.append('Backup disk free space below 15%')
 
     except OSError:
-        alerts.append('PostgreSQL backup monitoring unavailable')
+        return unavailable()
 
     return alerts
 

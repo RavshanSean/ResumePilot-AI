@@ -6,6 +6,7 @@ import fcntl
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import tempfile
 import uuid
 
@@ -42,6 +43,19 @@ def restore(path):
     finally:
         pg('dropdb','-U','resumepilot','--if-exists',db)
 
+def record_verified_backup():
+    """Publish only aggregate host backup health; never expose dump paths or contents."""
+    usage = shutil.disk_usage(ROOT)
+    outcome = 'verified_low_disk' if usage.free / usage.total < .15 else 'verified'
+    pg('psql','-X','-U','resumepilot','-d','resumepilot_cutover',
+       '-v','ON_ERROR_STOP=1','-c',
+       "INSERT INTO migration_rehearsal.operational_events"
+       "(created_at,kind,outcome) VALUES "
+       "(EXTRACT(EPOCH FROM clock_timestamp())::bigint,'postgres_backup','"
+       + outcome + "')", stdout=subprocess.DEVNULL)
+    print('PASS: Aggregate backup health recorded',flush=True)
+
+
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--verify-restore',action='store_true'); a=p.parse_args()
     os.umask(0o077); ROOT.mkdir(parents=True,exist_ok=True,mode=0o700); ROOT.chmod(0o700)
@@ -52,6 +66,7 @@ def main():
         cutoff=dt.datetime.now().timestamp()-30*86400
         for old in ROOT.glob('cutover-*.dump'):
             if old != path and old.is_file() and not old.is_symlink() and old.stat().st_mtime < cutoff: old.unlink()
+        record_verified_backup()
     print('ALL REQUESTED BACKUP CHECKS PASSED',flush=True)
 
 if __name__=='__main__': main()
