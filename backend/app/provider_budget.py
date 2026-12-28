@@ -10,7 +10,7 @@ def _postgres_runtime():
     return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
 
 
-def reserve_provider_attempt(payload=None):
+def _limits(payload):
     raw = os.getenv('RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT', '')
     if not raw.isascii() or not raw.isdecimal() or len(raw) > 6:
         raise RuntimeError('Provider budget not configured.')
@@ -30,6 +30,11 @@ def reserve_provider_attempt(payload=None):
     monthly = positive('RESUMEPILOT_OPENAI_MONTHLY_MICROUSD')
     if not payload or payload.get('model') != os.getenv('RESUMEPILOT_BUDGET_MODEL'):
         raise RuntimeError('Unapproved budget model.')
+    return limit, charge, daily, monthly
+
+
+def reserve_provider_attempt(payload=None):
+    limit, charge, daily, monthly = _limits(payload)
     day = datetime.now(timezone.utc).date().isoformat()
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')
@@ -41,8 +46,22 @@ def reserve_provider_attempt(payload=None):
         month = db.execute('SELECT coalesce(sum(reserved_microusd),0) FROM paid_ai_reservations WHERE substr(day,1,7)=?',(day[:7],)).fetchone()[0]
         if spent+charge>daily or month+charge>monthly:
             raise RuntimeError('Financial reservation limit reached.')
-        db.execute('INSERT INTO paid_ai_reservations VALUES (?,?) ON CONFLICT(day) DO UPDATE SET reserved_microusd=reserved_microusd+excluded.reserved_microusd',(day,charge))
+        db.execute('INSERT INTO paid_ai_reservations VALUES (?,?) ON CONFLICT(day) DO UPDATE SET reserved_microusd=paid_ai_reservations.reserved_microusd+excluded.reserved_microusd',(day,charge))
         db.execute('INSERT OR IGNORE INTO provider_daily_attempts VALUES (?, 0)', (day,))
         changed = db.execute('UPDATE provider_daily_attempts SET attempts=attempts+1 WHERE day=? AND attempts<?', (day, limit))
         if changed.rowcount != 1:
             raise RuntimeError('Daily provider budget exhausted.')
+
+
+def budget_available():
+    """Read-only advisory capacity check; each real attempt must still reserve."""
+    limit, charge, daily, monthly = _limits({'model': os.getenv('RESUMEPILOT_OPENAI_MODEL')})
+    if not _postgres_runtime():
+        raise RuntimeError('Continuous workers require PostgreSQL.')
+    day = datetime.now(timezone.utc).date().isoformat()
+    with connection() as db:
+        spent = db.execute('SELECT coalesce(sum(reserved_microusd),0) FROM paid_ai_reservations WHERE day=?', (day,)).fetchone()[0]
+        month = db.execute('SELECT coalesce(sum(reserved_microusd),0) FROM paid_ai_reservations WHERE substr(day,1,7)=?', (day[:7],)).fetchone()[0]
+        row = db.execute('SELECT attempts FROM provider_daily_attempts WHERE day=?', (day,)).fetchone()
+        attempts = row[0] if row else 0
+    return attempts < limit and spent + charge <= daily and month + charge <= monthly

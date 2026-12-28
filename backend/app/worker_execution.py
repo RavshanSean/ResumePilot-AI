@@ -1,6 +1,19 @@
 """Single-job processing foundation; results are not yet committed."""
+from contextvars import ContextVar
 from app.job_queue import claim_staged_job, heartbeat
 from app.worker_inputs import load_worker_inputs
+
+
+_current_lease = ContextVar('current_worker_lease', default=None)
+
+
+def check_worker_lease():
+    current = _current_lease.get()
+    if current is None:
+        return
+    claim, seconds = current
+    if not heartbeat(claim['user_id'], claim['request_id'], claim['lease_token'], seconds):
+        raise RuntimeError('Worker lease lost during processing.')
 
 
 def execute_one(processor, lease_seconds=60):
@@ -15,7 +28,11 @@ def execute_one(processor, lease_seconds=60):
     if claim is None:
         return None
     requirements, uploads = load_worker_inputs(claim, lease_seconds)
-    result = processor(requirements, uploads)
+    token = _current_lease.set((claim, lease_seconds))
+    try:
+        result = processor(requirements, uploads)
+    finally:
+        _current_lease.reset(token)
     if not heartbeat(claim['user_id'], claim['request_id'], claim['lease_token'], lease_seconds):
         raise RuntimeError('Worker lease lost during processing.')
     return claim, result

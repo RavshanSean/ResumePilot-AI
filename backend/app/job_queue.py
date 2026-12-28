@@ -43,7 +43,7 @@ def enqueue_in_transaction(db, user_id, request_id, now=None):
 
 
 def _validate_lease(seconds):
-    if not isinstance(seconds, int) or not MIN_LEASE_SECONDS <= seconds <= MAX_LEASE_SECONDS:
+    if type(seconds) is not int or not MIN_LEASE_SECONDS <= seconds <= MAX_LEASE_SECONDS:
         raise ValueError('Lease duration must be an integer from 5 to 3600 seconds.')
 
 
@@ -61,9 +61,11 @@ def claim_job(lease_seconds=60, now=None):
         if row is None:
             return None
         token = secrets.token_urlsafe(32)
-        db.execute("""UPDATE analysis_jobs SET state='leased',lease_token=?,lease_until=?,
+        changed = db.execute("""UPDATE analysis_jobs SET state='leased',lease_token=?,lease_until=?,
             attempts=attempts+1,updated_at=? WHERE user_id=? AND request_id=? AND state='queued'""",
             (token,now+lease_seconds,now,row['user_id'],row['request_id']))
+        if changed.rowcount != 1:
+            return None
         return {'user_id':row['user_id'],'request_id':row['request_id'],
                 'lease_token':token,'lease_until':now+lease_seconds}
 
@@ -224,13 +226,17 @@ def claim_staged_job(lease_seconds=60,now=None):
             AND NOT EXISTS(SELECT 1 FROM analysis_job_inputs i
                 LEFT JOIN temporary_resume_files f ON f.file_id=i.file_id
                 WHERE i.user_id=j.user_id AND i.request_id=j.request_id
-                AND (f.file_id IS NULL OR f.expires_at<=?))
-            ORDER BY j.created_at,j.user_id,j.request_id LIMIT 1""",(now,)).fetchone()
+                AND (f.file_id IS NULL OR f.user_id<>j.user_id OR f.expires_at<=?))
+            ORDER BY (SELECT COUNT(*) FROM analysis_jobs active
+                WHERE active.user_id=j.user_id AND active.state='leased'),
+                j.created_at,j.user_id,j.request_id LIMIT 1""",(now,)).fetchone()
         if row is None:
             return None
         token=secrets.token_urlsafe(32)
-        db.execute("""UPDATE analysis_jobs SET state='leased',lease_token=?,lease_until=?,
+        changed = db.execute("""UPDATE analysis_jobs SET state='leased',lease_token=?,lease_until=?,
             attempts=attempts+1,updated_at=? WHERE user_id=? AND request_id=? AND state='queued'""",
             (token,now+lease_seconds,now,row['user_id'],row['request_id']))
+        if changed.rowcount != 1:
+            return None
         return {'user_id':row['user_id'],'request_id':row['request_id'],
                 'lease_token':token,'lease_until':now+lease_seconds}
