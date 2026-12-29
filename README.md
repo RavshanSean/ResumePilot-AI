@@ -1,12 +1,30 @@
 # ResumePilot AI
 
-A fully local, human-led resume screening foundation. React + TypeScript + Vite + Tailwind CSS frontend, FastAPI backend, PyMuPDF / python-docx parsing, and optional PostgreSQL scaffolding. No paid services, cloud upload, or automatic applicant rejection.
+ResumePilot AI is a human-led resume screening and review web application.
+It helps recruiters organize resumes, extract document evidence, submit
+analysis jobs and review results against job-related requirements.
+It does not make hiring or rejection decisions.
+
+## Technology
+
+- **Frontend:** React, TypeScript, Vite and Tailwind CSS.
+- **Backend:** Python and FastAPI.
+- **Data:** PostgreSQL runtime with SQLite development and migration support.
+- **Documents:** PDF/DOCX parsing, upload validation and malware screening.
+- **Storage:** private local and S3-compatible object storage.
+- **Processing:** queued AI analysis and independent workers.
+- **Billing:** credit packages and Stripe sandbox checkout.
+
+Optional components depend on explicit runtime configuration. The
+repository contains development, rehearsal and operational tooling; it is
+not a claim that the service is publicly deployed or accepting live payments.
 
 ## Start locally
 
-Prerequisites: Node.js 22+, Python 3.12+. Run these commands from the repository root in two terminals.
+Prerequisites: Node.js 22+ and Python 3.12+. For basic local development,
+run the following commands in separate terminals from the repository root.
 
-**Backend**
+Backend:
 
 ```sh
 python3 -m venv backend/.venv
@@ -15,9 +33,7 @@ cd backend
 .venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-API: http://127.0.0.1:8000 · interactive API docs: http://127.0.0.1:8000/docs
-
-**Frontend**
+Frontend:
 
 ```sh
 cd frontend
@@ -25,40 +41,46 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Vite proxies `/api` to the backend on port 8000. Keep both processes running; stop them with Ctrl+C.
+Open http://127.0.0.1:5173. The API is at http://127.0.0.1:8000.
+For configured Docker staging, review [DOCKER_STAGING.md](DOCKER_STAGING.md).
+Do not expose the development servers publicly or enable paid features
+without completing the operational checks.
 
-## What works
+## Review workflow
 
-- Minimal responsive page with job requirements, multiple PDF/DOCX uploads, and folder selection. No sidebar or fictional candidates.
-- Upload validation: up to 30 files per batch, 10 MB each. Unrelated folder files are reported and skipped. Folder selection depends on browser support.
-- Local extraction of PDF text, DOCX paragraphs and tables; per-file errors allow valid files to continue.
-- Two manual priority categories: green **Review First** and red **Needs Review**. All parsed resumes initially enter Needs Review; these categories do not imply qualification or rejection.
-- Both categories allow evidence inspection, downloading the original PDF/DOCX, opening original PDFs in a browser, and recording an Undecided / Shortlisted / Reviewed decision. DOCX originals can be inspected with a local document application.
-- Original files stay associated with their batch positions, including duplicate filenames in different folders and batches with parsing errors.
+1. Enter job-related requirements and upload supported resumes.
+2. Validate documents and extract evidence.
+3. Submit eligible analysis work through the configured processing path.
+4. Inspect the original and extracted evidence.
+5. Use Review First and Needs Review as human-managed review categories.
 
-## Phase-one boundaries
+Reviewers are responsible for final decisions. Treat ambiguous or missing
+evidence as uncertainty. Uploaded resumes may contain personal data.
 
-AI qualification analysis is **not connected**. The Analyze Resumes button currently extracts resume text. Job requirements are submitted and validated but not used for AI matching yet. No automatic scores, ranking, or rejection is implemented.
+## Documentation
 
-The API accepts batches with the existing 30-file limit. Tests cover rejecting over-limit batches; throughput and larger-scale performance have not been benchmarked. There is no claim of support for 1,000 resumes.
+| Guide | Purpose |
+| --- | --- |
+| [Architecture](docs/launch/architecture.md) | Services and system boundaries |
+| [Human review](docs/launch/human-review.md) | Intended use and limitations |
+| [Uploads](docs/launch/upload-workflow.md) | Document and bulk processing |
+| [Identity and privacy](docs/launch/identity-and-privacy.md) | Access and data boundaries |
+| [PostgreSQL](docs/launch/postgresql.md) | Migration and data safety |
+| [Private storage](docs/launch/private-storage.md) | Lifecycle and integrity |
+| [Workers](docs/launch/worker-operation.md) | Independent job processing |
+| [AI spend](docs/launch/ai-spend-controls.md) | Paid request safeguards |
+| [Credit economics](docs/launch/credit-economics.md) | Provisional sandbox pricing |
+| [Stripe sandbox](docs/launch/stripe-sandbox.md) | Checkout acceptance |
+| [Backup and restore](docs/launch/backup-and-restore.md) | Recovery checks |
+| [Operations](docs/launch/operations-checklist.md) | Service health |
+| [Deployment](docs/launch/deployment-readiness.md) | Public server prerequisites |
+| [Release gates](docs/launch/release-gates.md) | Remaining launch acceptance |
 
-Uploads are processed locally and not saved by the app. The frontend retains original File objects for inspection and releases object URLs when their cards unmount. Evidence is limited to the first 2,000 extracted characters; consult the original for full context. Review decisions, original-file access, and job requirements reset on page reload. Re-running analysis replaces results and resets decisions. Scanned images need OCR, which is not implemented. This development foundation has no authentication; keep the services on loopback and do not expose them publicly.
+Additional implementation guides: [payment integration](PAYMENT_INTEGRATION.md),
+[storage security](STORAGE_SECURITY.md), [worker operations](WORKER_OPERATIONS.md)
+and [request limits](REQUEST_LIMITS.md).
 
-## Optional PostgreSQL
-
-The current interface does not need a database. To prepare local PostgreSQL with Docker:
-
-```sh
-docker compose up -d db
-```
-
-`backend/app/database.py` supplies an optional connectivity check; no tables or candidate persistence are implemented. Default local development credentials are defined in `compose.yaml`. The named Docker volume retains database data. Stop with `docker compose stop db`.
-
-## Future local Ollama integration
-
-Ollama is not required to run phase one. Install Ollama separately and download a locally supported open-source model (for example `ollama pull qwen2.5:7b`). `backend/.env.example` documents reserved database and Ollama settings; these settings are not automatically loaded or connected to analysis yet. Model downloads require internet; inference is intended to remain local. Future integration must quote resume evidence, disclose uncertainty, and preserve human decisions.
-
-## Checks
+## Development checks
 
 ```sh
 cd backend
@@ -71,4 +93,14 @@ npm test
 npm run build
 ```
 
-Backend tests exercise real generated PDF/DOCX parsing, malformed/unsupported/empty inputs, batch limits, and the demonstration disclosure. Frontend tests cover upload validation, correct original-file association after partial failures, manual priority/decision updates, the empty initial interface, and escaped evidence in both categories. The build checks TypeScript and bundles the app. Component checks use server rendering; they do not replace browser interaction or visual testing.
+Use isolated test configuration for tests involving database, storage and
+billing. Never use real applicant documents or customer payment methods
+as fixtures. Passing tests do not substitute for validating the deployed
+configuration.
+
+## Release status
+
+Database migration, private storage, worker and sandbox payments have
+implementation and testing history. Live Stripe payments, production
+deployment verification and commercial approval remain explicit release
+gates. See the [launch checklist](docs/launch/release-gates.md).
