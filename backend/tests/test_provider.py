@@ -19,6 +19,7 @@ def run():
 
 def test_openai_provider_uses_json_and_limits_output(monkeypatch, tmp_path):
     monkeypatch.setattr(matcher, "AI_PROVIDER", "openai")
+    monkeypatch.setattr(matcher, "OPENAI_MODEL", "gpt-6-luna")
     monkeypatch.setattr(matcher, "_openai_requests", 0)
     monkeypatch.setattr(
         matcher, "OPENAI_MAX_REQUESTS_PER_PROCESS", 2
@@ -28,9 +29,9 @@ def test_openai_provider_uses_json_and_limits_output(monkeypatch, tmp_path):
     monkeypatch.setenv("RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT", "100")
     monkeypatch.setenv("RESUMEPILOT_PAID_AI_STOP", "0")
     monkeypatch.setenv("RESUMEPILOT_BUDGET_MODEL", matcher.OPENAI_MODEL)
-    monkeypatch.setenv("RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD", "100")
-    monkeypatch.setenv("RESUMEPILOT_OPENAI_DAILY_MICROUSD", "10000")
-    monkeypatch.setenv("RESUMEPILOT_OPENAI_MONTHLY_MICROUSD", "100000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD", "4000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_DAILY_MICROUSD", "100000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_MONTHLY_MICROUSD", "1000000")
 
     class Response:
         def raise_for_status(self):
@@ -38,6 +39,7 @@ def test_openai_provider_uses_json_and_limits_output(monkeypatch, tmp_path):
 
         def json(self):
             return {
+                "usage": {"prompt_tokens": 210, "completion_tokens": 60},
                 "choices": [{
                     "message": {
                         "content": json.dumps({
@@ -82,6 +84,7 @@ def test_openai_provider_uses_json_and_limits_output(monkeypatch, tmp_path):
 
 def test_missing_openai_key_fails_without_request(monkeypatch):
     monkeypatch.setattr(matcher, "AI_PROVIDER", "openai")
+    monkeypatch.setattr(matcher, "OPENAI_MODEL", "gpt-6-luna")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     with pytest.raises(matcher.MatchingError, match="API key"):
@@ -97,6 +100,7 @@ def test_invalid_provider_fails_closed(monkeypatch):
 
 def test_openai_http_error_is_safe(monkeypatch, tmp_path):
     monkeypatch.setattr(matcher, "AI_PROVIDER", "openai")
+    monkeypatch.setattr(matcher, "OPENAI_MODEL", "gpt-6-luna")
     monkeypatch.setattr(matcher, "_openai_requests", 0)
     monkeypatch.setattr(
         matcher, "OPENAI_MAX_REQUESTS_PER_PROCESS", 10
@@ -106,9 +110,9 @@ def test_openai_http_error_is_safe(monkeypatch, tmp_path):
     monkeypatch.setenv("RESUMEPILOT_DAILY_PROVIDER_CALL_LIMIT", "100")
     monkeypatch.setenv("RESUMEPILOT_PAID_AI_STOP", "0")
     monkeypatch.setenv("RESUMEPILOT_BUDGET_MODEL", matcher.OPENAI_MODEL)
-    monkeypatch.setenv("RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD", "100")
-    monkeypatch.setenv("RESUMEPILOT_OPENAI_DAILY_MICROUSD", "10000")
-    monkeypatch.setenv("RESUMEPILOT_OPENAI_MONTHLY_MICROUSD", "100000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD", "4000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_DAILY_MICROUSD", "100000")
+    monkeypatch.setenv("RESUMEPILOT_OPENAI_MONTHLY_MICROUSD", "1000000")
 
     class Client:
         def __init__(self, *args, **kwargs):

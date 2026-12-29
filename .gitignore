@@ -29,3 +29,12 @@ private_storage/
 *.p12
 *.pfx
 *.key
+
+# Private runtime configuration, backup archives, rollback metadata
+*.env
+*.dump
+*.tar.gz
+*.tgz
+*.bak
+storage-identities.json
+*-rollback.json

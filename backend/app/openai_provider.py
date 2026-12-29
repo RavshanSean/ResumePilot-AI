@@ -3,6 +3,7 @@ import json
 import os
 import urllib.request
 from app.operational_metrics import record
+from app.provider_cost import InputCostLimitError, validate_paid_payload, verify_paid_usage
 
 
 class ProviderError(RuntimeError):
@@ -26,6 +27,14 @@ def analyze_json(requirements, resume_text, *, transport=None):
         payload["reasoning_effort"] = "none"
         payload["service_tier"] = "default"
         payload["store"] = False
+    if transport is None:
+        try:
+            validate_paid_payload(payload)
+        except InputCostLimitError:
+            # Oversized customer inputs are not provider outages.
+            raise
+        except RuntimeError:
+            raise ProviderError('OpenAI configuration not approved.') from None
     request = urllib.request.Request('https://api.openai.com/v1/chat/completions', data=json.dumps(payload).encode(), headers={'Authorization': 'Bearer '+key, 'Content-Type': 'application/json'}, method='POST')
     try:
         if transport is None:
@@ -39,6 +48,11 @@ def analyze_json(requirements, resume_text, *, transport=None):
         data = json.loads(raw)
         if transport is None:
             record('ai', 'response', 'openai', data.get('usage'))
+            try:
+                verify_paid_usage(data.get('usage'), payload)
+            except ValueError:
+                record('ai', 'cost_guard_violation', 'openai')
+                raise
         result = json.loads(data['choices'][0]['message']['content'])
         if not isinstance(result, dict):
             raise ValueError('Expected object')

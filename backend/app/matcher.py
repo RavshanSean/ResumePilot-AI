@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 from app.operational_metrics import record
 from app.diagnostics import capture
+from app.provider_cost import InputCostLimitError, validate_paid_payload, verify_paid_usage
 
 logger = logging.getLogger(__name__)
 
@@ -216,11 +217,6 @@ async def match_resume(
         if not api_key:
             raise MatchingError("OpenAI API key is not configured.")
 
-        async with _openai_lock:
-            if _openai_requests >= OPENAI_MAX_REQUESTS_PER_PROCESS:
-                raise MatchingError("AI request allowance reached.")
-            _openai_requests += 1
-
         url = OPENAI_URL
         headers = {"Authorization": f"Bearer {api_key}"}
         payload = {
@@ -233,6 +229,14 @@ async def match_resume(
             payload["reasoning_effort"] = "none"
             payload["service_tier"] = "default"
             payload["store"] = False
+        try:
+            validate_paid_payload(payload)
+        except (RuntimeError, InputCostLimitError) as exc:
+            raise MatchingError(str(exc)) from None
+        async with _openai_lock:
+            if _openai_requests >= OPENAI_MAX_REQUESTS_PER_PROCESS:
+                raise MatchingError("AI request allowance reached.")
+            _openai_requests += 1
     else:
         url = f"{OLLAMA_URL}/api/chat"
         headers = {}
@@ -248,7 +252,7 @@ async def match_resume(
         from app.provider_budget import reserve_provider_attempt
         try:
             reserve_provider_attempt(payload)
-        except RuntimeError as exc:
+        except (RuntimeError, InputCostLimitError) as exc:
             raise MatchingError(str(exc)) from None
     record("ai", "attempt", AI_PROVIDER)
     try:
@@ -277,6 +281,12 @@ async def match_resume(
         if AI_PROVIDER == "ollama" and isinstance(data, dict):
             usage = {"prompt_tokens": data.get("prompt_eval_count"), "completion_tokens": data.get("eval_count")}
         record("ai", "response", AI_PROVIDER, usage)
+        if AI_PROVIDER == "openai":
+            try:
+                verify_paid_usage(usage, payload)
+            except ValueError:
+                record("ai", "cost_guard_violation", AI_PROVIDER)
+                raise
 
         if AI_PROVIDER == "openai":
             content = data["choices"][0]["message"]["content"]

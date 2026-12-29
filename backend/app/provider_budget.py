@@ -2,6 +2,7 @@
 import os
 from datetime import datetime, timezone
 from app.auth import connection
+from app.provider_cost import (APPROVED_MODEL, CALL_CEILING_MICROUSD, validate_paid_payload)
 
 
 
@@ -28,13 +29,17 @@ def _limits(payload):
     charge = positive('RESUMEPILOT_OPENAI_CALL_CEILING_MICROUSD')
     daily = positive('RESUMEPILOT_OPENAI_DAILY_MICROUSD')
     monthly = positive('RESUMEPILOT_OPENAI_MONTHLY_MICROUSD')
-    if not payload or payload.get('model') != os.getenv('RESUMEPILOT_BUDGET_MODEL'):
+    if (not payload or payload.get('model') != APPROVED_MODEL
+            or os.getenv('RESUMEPILOT_BUDGET_MODEL') != APPROVED_MODEL):
         raise RuntimeError('Unapproved budget model.')
+    if charge < CALL_CEILING_MICROUSD:
+        raise RuntimeError('Financial reservation below approved call ceiling.')
     return limit, charge, daily, monthly
 
 
 def reserve_provider_attempt(payload=None):
     limit, charge, daily, monthly = _limits(payload)
+    validate_paid_payload(payload)
     day = datetime.now(timezone.utc).date().isoformat()
     with connection() as db:
         db.execute('BEGIN IMMEDIATE')

@@ -5,6 +5,7 @@ from app.worker_execution import execute_one, check_worker_lease
 from app.worker_results import persist_success
 from app.worker_partial import persist_outcomes
 from app.openai_provider import ProviderError
+from app.provider_cost import InputCostLimitError
 
 
 class ProviderBatchFailed(RuntimeError):
@@ -32,6 +33,9 @@ def process_one(extract_text, *, transport=None, lease_seconds=3600, stop_on_pro
             check_worker_lease()
             try:
                 outcomes.append({'result': analyze_evidence(requirements, text, transport=transport)})
+            except InputCostLimitError:
+                outcomes.append({'error': 'analysis_failed'})
+                continue
             except (ProviderError, ValueError):
                 provider_failed = True
                 # Stop contacting the provider after a failure; no automatic retries.

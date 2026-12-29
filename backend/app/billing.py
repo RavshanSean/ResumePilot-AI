@@ -12,15 +12,11 @@ from pydantic import BaseModel
 
 from app.auth import connection, current_user
 from app.credits import ensure_account
+from app.commercial_pricing import PACKAGES, assert_viable_package
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
 
-# Provisional packages, not finalized commercial prices.
-PACKAGES = {
-    "starter": {"credits": 100, "cents": 199},
-    "growth": {"credits": 500, "cents": 499},
-    "pro": {"credits": 1500, "cents": 999},
-}
+# Proposed prices live in commercial_pricing; live billing stays disabled.
 
 
 
@@ -91,6 +87,10 @@ def checkout(payload: CheckoutRequest, user=Depends(current_user)):
     package = PACKAGES.get(payload.package)
     if package is None:
         raise HTTPException(400, "Unknown credit package.")
+    try:
+        assert_viable_package(package)
+    except ValueError:
+        raise HTTPException(503, "Credit package is unavailable.") from None
 
     origin = os.getenv("RESUMEPILOT_PUBLIC_ORIGIN", "")
     if not origin.startswith("https://") and origin not in (
@@ -123,6 +123,7 @@ def checkout(payload: CheckoutRequest, user=Depends(current_user)):
         stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
         session = stripe.checkout.Session.create(
             mode="payment",
+            payment_method_types=["card"],
             client_reference_id=order_id,
             metadata={"order_id": order_id},
             line_items=[{
