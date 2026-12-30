@@ -66,6 +66,7 @@ def main():
     modes.add_argument('--review-and-start', action='store_true')
     modes.add_argument('--stop', action='store_true')
     parser.add_argument('--workers', type=int, choices=range(1, 5), default=2)
+    parser.add_argument('--backend', default=BACKEND, help='ResumePilot backend container name')
     args = parser.parse_args()
     names = run('docker', 'ps', '-a', '--filter', 'label='+LABEL,
                 '--format', '{{.Names}}', capture_output=True, text=True).stdout.splitlines()
@@ -78,7 +79,7 @@ def main():
         return
     if names and not args.check_config:
         raise SystemExit('Existing worker containers found; inspect/remove stopped workers before creating replacements.')
-    backend = inspect(BACKEND)
+    backend = inspect(args.backend)
     if not backend['State']['Running']:
         raise SystemExit('ResumePilot backend must be running.')
     networks = list(backend['NetworkSettings']['Networks'])
