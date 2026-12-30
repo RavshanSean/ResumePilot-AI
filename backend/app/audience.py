@@ -32,7 +32,7 @@ def record(browser, source, event, now):
             if not db.execute('UPDATE audience_counts SET browsers=browsers+1 WHERE day=? AND browsers<?',(day,CAP)).rowcount: return
             db.execute('INSERT INTO audience_daily VALUES (?,?,?,?,?)',(day,browser,source,now,int(event=='view')))
         elif now-row[0]>=10:
-            db.execute('UPDATE audience_daily SET last_seen=?,views=MIN(views+?,8640) WHERE day=? AND browser=?',(now,int(event=='view'),day,browser))
+            db.execute('UPDATE audience_daily SET last_seen=?,views=CASE WHEN views>=8640 THEN 8640 ELSE views+? END WHERE day=? AND browser=?',(now,int(event=='view'),day,browser))
 
 @router.post('/api/audience/ping',status_code=204,include_in_schema=False)
 def ping(request: Request):
