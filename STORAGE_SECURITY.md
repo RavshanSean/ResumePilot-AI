@@ -11,3 +11,15 @@ Do not use real resumes until encryption is independently verified on the select
 - Run the existing production configuration preflight separately.
 - Permission checks do not prove encryption, protect against a compromised running service, or migrate existing plaintext data.
 - Before migration, stop workers and uploaders, verify backups, and plan secure disposal of old plaintext copies.
+
+## Evidence and limits
+
+The deployed preview has a restricted object gateway, a private database
+network, and an encrypted coordinated recovery archive. An isolated
+restore verified access to a synthetic PDF and its integrity digest.
+
+Archive encryption protects the archive, not the live database or object
+volume. Encryption at rest for active volumes, recovery-key custody,
+backup retention and a full production deletion review remain separate
+release checks. Do not mark them complete solely because the encrypted
+backup was created and restored.
