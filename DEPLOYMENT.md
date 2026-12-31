@@ -1,21 +1,32 @@
-# Deployment preparation (staging only)
+# Deployment and launch preparation
 
-Do not expose real candidate data or enable paid processing yet.
+The application has been deployed to a private server preview. This is not authorization to expose customer data or charge real payment methods.
 
-## Offline preflight
+## Deployment baseline
 
-From backend, configure explicit absolute private paths for RESUMEPILOT_DATABASE and RESUMEPILOT_TEMP_STORAGE, then run `.venv/bin/python -m app.deployment_check`. Keep test authentication bypass, startup recovery, bulk scheduling and live worker/provider flags disabled. A passing check is not a launch approval.
+- React and FastAPI run as containers behind a restricted reverse proxy.
+- PostgreSQL, the isolated parser, malware scanner and private S3-compatible storage are separate internal services.
+- A reproducible preview wrapper is available at [scripts/vps_preview_compose.sh](scripts/vps_preview_compose.sh).
+- The preview deliberately disables checkout and continuous paid AI processing.
+- Private environment files, access configuration and recovery keys remain outside Git.
 
-## Release gates
+## Update procedure
 
-- [ ] Integrate persistent originals, history and candidate folders with authenticated endpoints and frontend; verify deletion and retention.
-- [ ] Connect bulk results to human review; verify reload recovery and pagination.
-- [ ] Configure encrypted storage and backups, restore testing, HTTPS, private filesystem permissions and secret management.
-- [ ] Configure reverse proxy request limits, rate limits and same-origin frontend/API routing.
-- [ ] Verify credit reservation, interrupted jobs, expiry, worker supervision and provider budget across concurrent processes.
-- [ ] Run synthetic scale tests and representative valid PDF/DOCX tests; measure memory, latency and disk usage.
-- [ ] Review applicable employment screening, privacy, accessibility and notice obligations before real use.
-- [ ] Validate provider data handling, payment configuration and spending limits before enabling either service.
-- [ ] Document rollback, incident response and monitoring without logging resume contents or secrets.
+1. Start with a clean working tree and a known reviewed revision.
+2. Fetch the intended branch and fast-forward only; stop if the expected revision differs.
+3. Rebuild only services affected by the change where practical. Preserve data volumes.
+4. Verify service health, the changed endpoint or workflow and the configured paid-processing stop.
+5. If an update fails, keep the preview private and investigate before changing database state or rolling back across new transactions.
 
-Use a separate staging database and synthetic data. Never commit API keys or candidate files. Do not assume local SQLite is suitable for multi-host deployment.
+The private preview has passed controlled synthetic analysis and a coordinated backup restoration exercise. See [private preview acceptance](docs/launch/preview-acceptance.md) for the scope and remaining tests.
+
+## Before public use
+
+- Verify storage encryption at rest, restricted ingress and production abuse protection.
+- Complete customer and administrator acceptance, including real email delivery.
+- Validate continuous worker recovery, resource limits and actual spending.
+- Adapt scheduled backups to production workers and verify recovery after configuration changes.
+- Complete isolated payment acceptance, required customer policies and applicable employment-use review.
+- Obtain explicit launch approval. See [release gates](docs/launch/release-gates.md).
+
+Do not place secrets, applicant documents, private operating records or backup archives in the repository.
