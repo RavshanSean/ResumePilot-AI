@@ -1,6 +1,8 @@
 # Private VPS preview. Not approved for public release.
 services:
   backend:
+    env_file:
+      - "${HOME}/ResumePilot-Private/email-runtime.env"
     environment:
       RESUMEPILOT_COOKIE_SECURE: "1"
       RESUMEPILOT_ENABLE_BULK_UPLOAD: "1"
@@ -17,4 +19,4 @@ services:
       args:
         VITE_ENABLE_BULK_UPLOAD: "1"
         VITE_ENABLE_LIBRARY: "1"
-        VITE_ENABLE_SUPPORT: "0"
+        VITE_ENABLE_SUPPORT: "1"
