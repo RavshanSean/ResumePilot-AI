@@ -23,3 +23,16 @@ PostgreSQL webhook delivery.
 
 See [payment integration](../../PAYMENT_INTEGRATION.md) for the current
 pricing proposal and live-payment limitations.
+
+## Deployment checkpoint
+
+The isolated local sandbox checkout and duplicate-event acceptance were
+performed. The server preview keeps checkout disabled; a local sandbox
+pass does not establish that externally delivered signed webhooks work
+against the deployed PostgreSQL runtime.
+
+Next, configure a narrowly scoped sandbox endpoint and credentials.
+Verify payment initiation, exact credited balance, replay handling,
+delayed events, reconciliation and refund/dispute behavior with test
+customers. Keep live keys and charging disabled until account
+verification, actual pricing approval and explicit release approval.
