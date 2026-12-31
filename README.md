@@ -15,9 +15,9 @@ It does not make hiring or rejection decisions.
 - **Processing:** queued AI analysis and independent workers.
 - **Billing:** credit packages and Stripe sandbox checkout.
 
-Optional components depend on explicit runtime configuration. The
-repository contains development, rehearsal and operational tooling; it is
-not a claim that the service is publicly deployed or accepting live payments.
+Optional components depend on explicit runtime configuration. The application now runs in a private server preview with PostgreSQL,
+private object storage and isolated document services. The preview is not
+publicly released or accepting live payments.
 
 ## Start locally
 
@@ -71,7 +71,11 @@ evidence as uncertainty. Uploaded resumes may contain personal data.
 | [AI spend](docs/launch/ai-spend-controls.md) | Paid request safeguards |
 | [Credit economics](docs/launch/credit-economics.md) | Provisional sandbox pricing |
 | [Stripe sandbox](docs/launch/stripe-sandbox.md) | Checkout acceptance |
-| [Backup and restore](docs/launch/backup-and-restore.md) | Recovery checks |
+| [Backup and restore](docs/launch/backup-and-restore.md) | Coordinated recovery checks |
+| [Automated backups](docs/launch/automated-backups.md) | Encrypted backup automation and key separation |
+| [Private preview acceptance](docs/launch/preview-acceptance.md) | Verified deployment evidence and limitations |
+| [Frontend acceptance](docs/launch/frontend-acceptance.md) | Account, workspace and customer-service workflows |
+| [Roadmap](ROADMAP.md) | Current implementation and release gates |
 | [Operations](docs/launch/operations-checklist.md) | Service health |
 | [Deployment](docs/launch/deployment-readiness.md) | Public server prerequisites |
 | [Release gates](docs/launch/release-gates.md) | Remaining launch acceptance |
@@ -100,7 +104,15 @@ configuration.
 
 ## Release status
 
-Database migration, private storage, worker and sandbox payments have
-implementation and testing history. Live Stripe payments, production
-deployment verification and commercial approval remain explicit release
-gates. See the [launch checklist](docs/launch/release-gates.md).
+The private VPS preview has passed controlled synthetic queued analysis,
+candidate-library operations, PostgreSQL audience regression testing and
+isolated coordinated recovery of database records and an original PDF.
+An encrypted backup was copied off-server, and the initial automated
+preview backup was successfully decrypted and checksum-verified.
+
+Remaining gates include hosted backend CI repair, customer functionality
+and production email, private administration and alert delivery,
+worker-aware backup scheduling, actual spending/load validation, Stripe
+server acceptance, security and customer policies. Continuous paid AI
+processing and live payments are intentionally disabled. See the
+[launch checklist](docs/launch/release-gates.md) and [roadmap](ROADMAP.md).
