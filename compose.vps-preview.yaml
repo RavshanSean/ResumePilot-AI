@@ -20,3 +20,37 @@ services:
         VITE_ENABLE_BULK_UPLOAD: "1"
         VITE_ENABLE_LIBRARY: "1"
         VITE_ENABLE_SUPPORT: "1"
+
+  admin-console:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.deploy
+    container_name: resumepilot-admin-console
+    command: ["python", "-B", "/app/admin_console.py"]
+    env_file:
+      - "${HOME}/ResumePilot-Private/postgres-cutover.env"
+      - path: "${HOME}/ResumePilot-Private/admin-runtime.env"
+        format: raw
+    environment:
+      RESUMEPILOT_DATABASE: /data/staging.sqlite
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./admin_console.py:/app/admin_console.py:ro
+      - ./admin_alert_worker.py:/app/admin_alert_worker.py:ro
+    networks:
+      - postgres_private
+      - admin_access
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+
+networks:
+  admin_access:
+    driver: bridge
