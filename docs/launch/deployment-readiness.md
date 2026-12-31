@@ -23,3 +23,20 @@ that supports the required containers, resources and persistent volumes.
 Keep live checkout disabled until the payment-specific release gates are
 satisfied. A local passing test suite is not evidence that the domain,
 TLS, remote backups or server resources have been provisioned.
+
+## Private deployment checkpoint
+
+The server infrastructure, domain/TLS setup and private application
+preview have been configured. Backend and candidate-library tests,
+audience regression acceptance, and a coordinated isolated restore
+were completed with synthetic data. See
+[preview acceptance](preview-acceptance.md).
+
+Still required before public/customer use: live-volume encryption
+verification, repair of hosted backend CI, complete customer-facing
+functionality and account/support delivery, private administration and
+alerting acceptance, production worker-aware backup scheduling,
+off-host backup automation/retention, load and abuse testing,
+payment acceptance, and required customer policies and employment-use
+review. Avoid purchasing another hosting platform merely to duplicate
+the existing server deployment.
