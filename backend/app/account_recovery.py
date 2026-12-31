@@ -2,10 +2,8 @@
 
 import os
 import secrets
-import smtplib
-import ssl
 import time
-from email.message import EmailMessage
+from app.support import deliver_email
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -79,52 +77,49 @@ def cleanup_expired_tokens(now=None):
 
 
 def send_account_email(address, purpose, token):
-    """Send using explicitly configured SMTP, never print secrets."""
-    host = os.getenv("RESUMEPILOT_SMTP_HOST", "").strip()
-    sender = os.getenv("RESUMEPILOT_SMTP_FROM", "").strip()
-    username = os.getenv("RESUMEPILOT_SMTP_USER", "").strip()
-    password = os.getenv("RESUMEPILOT_SMTP_PASSWORD", "")
-    port = int(os.getenv("RESUMEPILOT_SMTP_PORT", "465"))
+    """Send account security messages through server-side EmailJS."""
+    config = {
+        "service_id": os.getenv("EMAILJS_SERVICE_ID"),
+        "template_id": os.getenv("EMAILJS_ACCOUNT_TEMPLATE_ID"),
+        "user_id": os.getenv("EMAILJS_PUBLIC_KEY"),
+        "accessToken": os.getenv("EMAILJS_PRIVATE_KEY"),
+    }
 
-    if not (host and sender and username and password):
-        raise RuntimeError("SMTP delivery is not configured.")
+    base = os.getenv("RESUMEPILOT_PUBLIC_URL", "").rstrip("/")
 
-    if port != 465:
-        raise RuntimeError(
-            "Only SMTP over implicit TLS on port 465 is supported."
-        )
+    if not all(config.values()) or base not in (
+        "http://localhost:18080",
+        "https://resumepilot.cloud",
+    ):
+        raise RuntimeError("Account email delivery is not configured.")
 
-    base = os.getenv(
-        "RESUMEPILOT_PUBLIC_URL",
-        "http://localhost:5173",
-    ).rstrip("/")
+    if any(c in address for c in ",;<>\\r\\n"):
+        raise RuntimeError("Invalid recipient.")
 
-    # A fixed route and URL-encoded URL-safe token.
     if purpose == "reset":
         subject = "ResumePilot AI password reset"
-        link = f"{base}/reset-password?token={token}"
-        description = "Reset your password"
-    else:
+        title = "Reset your password"
+        route = "reset-password"
+        message = "This password reset link expires in 15 minutes."
+    elif purpose == "verify":
         subject = "Verify your ResumePilot AI email"
-        link = f"{base}/verify-email?token={token}"
-        description = "Verify your email"
+        title = "Verify your email"
+        route = "verify-email"
+        message = "This verification link expires in 24 hours."
+    else:
+        raise ValueError("Invalid email purpose.")
 
-    message = EmailMessage()
-    message["From"] = sender
-    message["To"] = address
-    message["Subject"] = subject
-    message.set_content(
-        f"{description}: {link}\\n"
-        "If you did not request this, ignore this email.\\n"
-        "Never share this link."
-    )
-
-    with smtplib.SMTP_SSL(
-        host, port, timeout=10,
-        context=ssl.create_default_context(),
-    ) as smtp:
-        smtp.login(username, password)
-        smtp.send_message(message)
+    deliver_email({
+        **config,
+        "template_params": {
+            "to_email": address,
+            "subject": subject,
+            "title": title,
+            "message": message,
+            "action_url": f"{base}/{route}?token={token}",
+            "action_label": title,
+        },
+    })
 
 
 def issue_token(user_id, email, purpose):
