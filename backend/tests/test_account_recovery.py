@@ -229,3 +229,33 @@ def test_reset_token_cannot_verify_email(setup):
         "/api/auth/verify-email",
         json={"token": sent[-1][2]},
     ).status_code == 400
+
+
+@pytest.mark.parametrize("purpose,route", [
+    ("verify", "verify-email"),
+    ("reset", "reset-password"),
+])
+def test_emailjs_delivery(monkeypatch, purpose, route):
+    for key in (
+        "EMAILJS_SERVICE_ID",
+        "EMAILJS_ACCOUNT_TEMPLATE_ID",
+        "EMAILJS_PUBLIC_KEY",
+        "EMAILJS_PRIVATE_KEY",
+    ):
+        monkeypatch.setenv(key, "synthetic-test")
+
+    monkeypatch.setenv(
+        "RESUMEPILOT_PUBLIC_URL", "http://localhost:18080"
+    )
+
+    sent = []
+    monkeypatch.setattr(recovery, "deliver_email", sent.append)
+    recovery.send_account_email(
+        "raven@example.com", purpose, "synthetic-token"
+    )
+
+    params = sent[0]["template_params"]
+    assert params["to_email"] == "raven@example.com"
+    assert params["action_url"] == (
+        f"http://localhost:18080/{route}?token=synthetic-token"
+    )

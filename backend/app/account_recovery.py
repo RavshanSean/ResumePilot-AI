@@ -93,7 +93,7 @@ def send_account_email(address, purpose, token):
     ):
         raise RuntimeError("Account email delivery is not configured.")
 
-    if any(c in address for c in ",;<>\\r\\n"):
+    if any(c in address for c in ",;<>") or any(c.isspace() for c in address):
         raise RuntimeError("Invalid recipient.")
 
     if purpose == "reset":
