@@ -23,3 +23,16 @@ Storage migrations are in [infrastructure/storage](../../infrastructure/storage/
 See the storage compose overlays for runtime wiring. Database metadata and
 file backups must be restored as a coordinated set, not as independently
 selected snapshots.
+
+## Private preview acceptance
+
+Private object storage and its maintenance service are deployed. The
+synthetic workflow verified candidate folder movement, evidence retrieval
+and original resume download. The recovery exercise restored an original
+PDF from the coordinated object-storage archive and compared its recorded
+length and SHA-256 digest against restored database metadata.
+
+This exercise validates the tested object, not all future objects or
+storage capacity. Keep both temporary and saved object namespaces private,
+monitor deletion and orphan recovery, and re-run restoration after
+material changes to storage format or configuration.
