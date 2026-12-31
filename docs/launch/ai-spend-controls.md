@@ -21,3 +21,16 @@ retries, free credits, unexpected provider charges and operational expenses
 can reduce margin. Stop or restrict paid work if pricing changes or the
 cost assumptions cease to hold. Never expose the provider key in the
 browser.
+
+## Deployed preview safety
+
+The controlled provider and queued-analysis test succeeded using the
+approved configured model. After the deployment regression check, the
+application emergency stop was confirmed active. AI health or an enabled
+analysis interface does not mean continuous paid processing is authorized.
+
+Keep paid execution stopped outside controlled testing. Before activating
+workers, validate the approved model, provider account allowance,
+application reservation limits and actual settlement/recovery behavior.
+A backup window must never bypass the paid-work stop or restart a
+previously stopped worker unexpectedly.
