@@ -26,3 +26,21 @@ business transaction, not part of the AI worker.
 
 Deployment configuration determines which optional features are enabled.
 Source code presence alone does not certify production readiness.
+
+## Private preview topology
+
+The application is running on a single privately accessed server. The
+logical flow is HTTPS ingress/reverse proxy → frontend → authenticated API.
+The API talks to PostgreSQL, an isolated scanner/parser, and the private
+object gateway. Storage maintenance operates separately. Independent paid
+workers and Stripe are intentionally not continuously active in the preview.
+
+Only the intended HTTPS entry point should be publicly reachable after
+release approval. Authentication, authorization, malware validation and
+storage access must remain backend-enforced. An SSH preview tunnel is a
+development access mechanism; it is not a dependency of future public
+operation.
+
+The controlled preview verification is documented in
+[preview acceptance](preview-acceptance.md). The remaining production
+boundary is described in [release gates](release-gates.md).
