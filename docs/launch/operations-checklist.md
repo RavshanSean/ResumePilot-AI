@@ -23,3 +23,21 @@ services indiscriminately.
 Keep the administration interface private and require appropriate access.
 Record an incident timeline, the corrective change and a repeatable
 synthetic acceptance check.
+
+## Preview deployment checks
+
+After a targeted backend update, allow bounded startup time and retry
+health checks; a transient reverse-proxy 502 is not evidence of permanent
+failure. If health does not recover, inspect the changed service and
+verify that its dependencies remained running. Do not restart or delete
+unrelated data services as a default response.
+
+The audience analytics PostgreSQL compatibility correction was verified
+with two permitted synthetic page views and one heartbeat. The endpoint
+returned HTTP 204 for all three requests, the database recorded two
+views, and the paid-processing emergency stop remained set. Repeat the
+database assertion as well as checking HTTP status: a best-effort
+endpoint can return success without creating an analytics record.
+
+Administrator monitoring and operational email alerts still require
+deployment and acceptance in the server environment.
