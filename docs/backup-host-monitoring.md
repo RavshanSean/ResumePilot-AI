@@ -15,3 +15,17 @@ restore; scheduled runs validate the archive listing. Full coordinated
 PostgreSQL/object-storage backups and off-host disaster recovery must also
 be configured on the deployment server; this local schedule is not a
 substitute for them.
+
+## Server preview follow-up
+
+A separate server-side coordinated backup timer has completed an initial
+encrypted archive, and off-host decryption passed. The server scheduler
+is distinct from the Mac's existing local PostgreSQL backup routine.
+
+The preview timer is intentionally gated on stopped paid workers and an
+idle queue. Production monitoring still needs to consume the server
+backup result, check archive age and free space, alert on skipped or
+failed runs, and distinguish a scheduled run from a verified isolated
+restore. Automatic off-host transfer and server retention must be
+configured and accepted; do not assume that the local 30-day policy
+applies to the server's encrypted archives.
