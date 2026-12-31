@@ -1,30 +1,42 @@
 # Public launch gates
 
-This checklist documents the remaining acceptance criteria. Do not mark a
-box complete merely because code was committed.
+This checklist distinguishes verified private-preview milestones from
+remaining production acceptance. Passing code tests or deploying
+containers does not alone authorize public access or real payments.
 
-## Deployment
+## Private preview — completed
 
-- [ ] Public domain and HTTPS configured on the selected server.
-- [ ] Private database, storage, parser and scanner access verified.
-- [ ] Coordinated backup restored in a separate environment.
-- [ ] Synthetic end-to-end queued analysis succeeds in that environment.
-- [ ] Resource limits, provider allowance and alert delivery verified.
+- [x] Server, domain and TLS setup; private application deployment.
+- [x] Private database, object gateway, scanner and parser exercised.
+- [x] Synthetic queued analysis and candidate-library workflow.
+- [x] Coordinated snapshot restored in isolated database/storage services.
+- [x] Original synthetic PDF integrity checked after restoration.
+- [x] Automatic encrypted preview backup created and decrypted off-host.
+- [x] Audience analytics PostgreSQL regression verified.
 
-## Payments and customer readiness
+## Public customer readiness — remaining
 
-- [ ] Stripe live account eligibility and identity verification completed.
-- [ ] Actual operating costs and proposed prices reviewed and approved.
-- [ ] Signed webhook settlement and duplicate delivery verified against
-  the production database configuration in an isolated test.
-- [ ] Refund/dispute and reconciliation process tested.
-- [ ] Customer terms, privacy, retention and applicable employment-use
-  obligations reviewed.
-- [ ] Explicit owner approval to accept real charges.
+- [ ] Resolve hosted backend CI failures and investigate skipped tests.
+- [ ] Complete desktop/mobile frontend and all button/workflow acceptance.
+- [ ] Configure real account verification/reset and customer support delivery.
+- [ ] Deploy and verify private administrator dashboard and alert delivery.
+- [ ] Verify encryption at rest, ingress/rate limits and production security.
+- [ ] Validate worker crash recovery, production load and spending safeguards.
+- [ ] Adapt backup automation for active workers; verify off-host scheduling,
+  retention, alerts and full runtime recovery.
+- [ ] Complete customer policies, privacy and employment-use compliance review.
+- [ ] Explicitly approve payment-disabled public preview, if desired.
 
-Record evidence for each completed item in private operating records.
-Public documentation must not contain secret keys, customer data,
-unredacted infrastructure settings or personal verification documents.
+## Payments — additional gates
 
-A controlled release may expose a payment-disabled demonstration before
-commercial activation only if its privacy and security gates are met.
+- [ ] Verify live account eligibility and identity.
+- [ ] Review actual operating costs and approve prices.
+- [ ] Confirm signed sandbox webhook settlement and duplicate delivery against
+  the deployed database configuration.
+- [ ] Test reconciliation, refunds and disputes.
+- [ ] Obtain explicit owner approval before accepting real charges.
+
+Record detailed evidence in private operating records. Never publish
+secrets, customer information, infrastructure credentials or recovery keys.
+See [preview acceptance](preview-acceptance.md) and
+[frontend acceptance](frontend-acceptance.md).
