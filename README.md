@@ -123,3 +123,9 @@ ResumePilot AI runs privately on Hostinger using Docker,
 PostgreSQL, SeaweedFS, isolated document parsing and malware screening.
 The hosted application does not require the development Mac to remain on.
 Public launch and availability acceptance remain pending.
+
+## Customer support
+
+The authenticated support form has successfully delivered
+a test message through EmailJS. Server-side private-key enforcement
+was also tested successfully. Provider credentials remain server-side.
