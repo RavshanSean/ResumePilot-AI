@@ -135,3 +135,9 @@ was also tested successfully. Provider credentials remain server-side.
 Email verification and password reset were successfully
 exercised in the private preview. Production HTTPS links and account
 recovery acceptance must be rechecked before public launch.
+
+## Private administration
+
+The administration console is deployed on the VPS and accessed
+through a private SSH tunnel. Password and authenticator sign-in passed.
+Unauthenticated dashboard data requests returned HTTP 401.
