@@ -141,3 +141,10 @@ recovery acceptance must be rechecked before public launch.
 The administration console is deployed on the VPS and accessed
 through a private SSH tunnel. Password and authenticator sign-in passed.
 Unauthenticated dashboard data requests returned HTTP 401.
+
+## Admin database integration
+
+The admin service successfully connected to PostgreSQL
+and detected 37 tables. Decimal JSON serialization was corrected
+and passed a focused local test. VPS deployment and authenticated
+dashboard data verification are still pending.
