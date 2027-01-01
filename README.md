@@ -156,3 +156,15 @@ backup copy were verified. Daily encrypted backup automation was enabled
 for 03:00 America/New_York. Initial automated archive decryption and
 checksum validation passed. Ongoing off-server retention and alerting
 remain acceptance requirements.
+
+## Remaining production milestones
+
+- [ ] Verify admin dashboard data and management operations.
+- [ ] Configure and test operational alert delivery.
+- [ ] Verify continuous backup and worker operation.
+- [ ] Complete frontend and security acceptance.
+- [ ] Resolve hosted CI failures.
+- [ ] Confirm pricing and Stripe sandbox integration.
+- [ ] Validate AI spending controls.
+- [ ] Complete public HTTPS and policy acceptance.
+- [ ] Enable controlled production launch.
