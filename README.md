@@ -116,3 +116,10 @@ worker-aware backup scheduling, actual spending/load validation, Stripe
 server acceptance, security and customer policies. Continuous paid AI
 processing and live payments are intentionally disabled. See the
 [launch checklist](docs/launch/release-gates.md) and [roadmap](ROADMAP.md).
+
+## Hosted infrastructure
+
+ResumePilot AI runs privately on Hostinger using Docker,
+PostgreSQL, SeaweedFS, isolated document parsing and malware screening.
+The hosted application does not require the development Mac to remain on.
+Public launch and availability acceptance remain pending.
