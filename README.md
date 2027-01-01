@@ -129,3 +129,9 @@ Public launch and availability acceptance remain pending.
 The authenticated support form has successfully delivered
 a test message through EmailJS. Server-side private-key enforcement
 was also tested successfully. Provider credentials remain server-side.
+
+## Account security
+
+Email verification and password reset were successfully
+exercised in the private preview. Production HTTPS links and account
+recovery acceptance must be rechecked before public launch.
