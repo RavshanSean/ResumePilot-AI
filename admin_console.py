@@ -7,6 +7,13 @@ from getpass import getpass
 import threading
 from contextlib import contextmanager, closing
 
+from decimal import Decimal
+
+def dashboard_json_value(value):
+    if isinstance(value, Decimal) and value.is_finite():
+        return format(value, "f")
+    raise TypeError(f"Unsupported JSON type: {type(value).__name__}")
+
 def postgres_enabled():
     return os.getenv("RESUMEPILOT_DATABASE_ENGINE") == "postgres-rehearsal"
 
@@ -461,7 +468,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.path=='/':return self.send_data(200,PAGE)
         if path.path=='/ui.js':return self.send_data(200,JS,'application/javascript')
         if path.path=='/data':
-            try:return self.send_data(200,json.dumps(data(parse_qs(path.query))),'application/json')
+            try:return self.send_data(200,json.dumps(data(parse_qs(path.query)), default=dashboard_json_value),'application/json')
             except Exception:return self.send_data(503,'{"error":"Database unavailable"}','application/json')
         return self.send_data(404)
     def do_POST(self):
