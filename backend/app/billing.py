@@ -63,6 +63,15 @@ def test_mode_enabled():
     )
 
 
+def sandbox_user_allowed(user_id):
+    if os.getenv("RESUMEPILOT_STRIPE_REQUIRE_SANDBOX_USER") != "1":
+        return True
+    allowed = os.getenv("RESUMEPILOT_STRIPE_SANDBOX_USER_ID", "")
+    return bool(
+        allowed and hmac.compare_digest(allowed, user_id)
+    )
+
+
 class CheckoutRequest(BaseModel):
     package: str
 
@@ -83,6 +92,9 @@ def packages():
 def checkout(payload: CheckoutRequest, user=Depends(current_user)):
     if not test_mode_enabled():
         raise HTTPException(503, "Stripe test checkout is disabled.")
+
+    if not sandbox_user_allowed(user["id"]):
+        raise HTTPException(403, "Sandbox checkout is restricted.")
 
     package = PACKAGES.get(payload.package)
     if package is None:
