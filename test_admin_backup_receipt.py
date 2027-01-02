@@ -26,3 +26,22 @@ class BackupReceiptTests(unittest.TestCase):
             self.assertEqual(daily_backup_status(p, now)["status"], "WARNING")
             p.write_text("{}")
             self.assertEqual(daily_backup_status(p, now)["status"], "Unavailable")
+
+    def test_admin_postgres_backup_status(self):
+        import os
+        import time
+        import admin_console
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / "latest.json"
+            p.write_text(json.dumps({
+                "created_at": int(time.time()),
+                "bytes": 1024,
+                "free_percent": 80,
+            }))
+            with patch.dict(os.environ, {
+                "RESUMEPILOT_DATABASE_ENGINE": "postgres-rehearsal",
+                "RESUMEPILOT_DAILY_BACKUP_RECEIPT": str(p),
+            }):
+                self.assertEqual(admin_console.backup_status()[0]["status"], "OK")

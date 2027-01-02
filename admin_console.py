@@ -162,8 +162,6 @@ def backup_status():
         return [{
             'status': 'PostgreSQL automatic backup monitoring pending'
         }]
-    import time
-    from pathlib import Path
     folder=Path(DB).parent/'private_backups'
     files=sorted(folder.glob('backup-*.sqlite'), reverse=True)
     latest=files[0] if files else None
