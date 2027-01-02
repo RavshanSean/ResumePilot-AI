@@ -1,0 +1,10 @@
+# Private sandbox only. Never use live Stripe credentials.
+services:
+  backend:
+    env_file:
+      - path: "${HOME}/ResumePilot-Private/stripe-runtime.env"
+        format: raw
+    environment:
+      RESUMEPILOT_STRIPE_TEST_MODE: "1"
+      RESUMEPILOT_STRIPE_REQUIRE_SANDBOX_USER: "1"
+      RESUMEPILOT_PUBLIC_ORIGIN: "http://localhost:18080"
