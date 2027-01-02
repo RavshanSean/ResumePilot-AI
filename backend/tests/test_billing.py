@@ -223,3 +223,25 @@ def test_reconciliation_detects_pending_missing_session(account):
         "order_id": "pending-one",
         "issue": "missing_checkout_session",
     } in report["issues"]
+
+
+def test_sandbox_account_restriction(monkeypatch):
+    monkeypatch.setenv("RESUMEPILOT_STRIPE_REQUIRE_SANDBOX_USER", "1")
+    monkeypatch.setenv("RESUMEPILOT_STRIPE_SANDBOX_USER_ID", "test-account")
+    assert billing.sandbox_user_allowed("test-account")
+    assert not billing.sandbox_user_allowed("other-account")
+    monkeypatch.delenv("RESUMEPILOT_STRIPE_SANDBOX_USER_ID")
+    assert not billing.sandbox_user_allowed("test-account")
+
+
+def test_restricted_order_cannot_grant_credits(account, monkeypatch):
+    _, user_id, _ = account
+    create_order(user_id)
+    monkeypatch.setenv("RESUMEPILOT_STRIPE_REQUIRE_SANDBOX_USER", "1")
+    monkeypatch.setenv("RESUMEPILOT_STRIPE_SANDBOX_USER_ID", "different-account")
+
+    with pytest.raises(HTTPException) as error:
+        billing.apply_paid_event(paid_event())
+
+    assert error.value.status_code == 403
+    assert credits.balance(user_id) == 5
