@@ -41,3 +41,10 @@ yet suitable for running unattended alongside active production workers.
 
 See [backup and restore](backup-and-restore.md) and
 [operational monitoring](../backup-host-monitoring.md).
+
+## Daily backup monitoring
+
+The VPS administration service reads a separate backup metadata receipt.
+Daily archive freshness uses a 26-hour threshold. Archive contents and
+recovery keys are not mounted into the admin service. Deployment and
+notification delivery acceptance remain required.
