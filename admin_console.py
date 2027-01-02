@@ -154,6 +154,10 @@ def operations_snapshot(db):
     return result
 
 def backup_status():
+    receipt = os.getenv("RESUMEPILOT_DAILY_BACKUP_RECEIPT")
+    if postgres_enabled() and receipt:
+        from admin_alert_worker import daily_backup_status
+        return [daily_backup_status(Path(receipt), time.time())]
     if postgres_enabled():
         return [{
             'status': 'PostgreSQL automatic backup monitoring pending'
