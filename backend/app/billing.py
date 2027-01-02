@@ -241,6 +241,9 @@ def apply_paid_event(event):
         ):
             raise HTTPException(409, "Checkout order mismatch.")
 
+        if not sandbox_user_allowed(order["user_id"]):
+            raise HTTPException(403, "Sandbox order is restricted.")
+
         if order["state"] == "paid":
             return False
 
