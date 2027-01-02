@@ -19,9 +19,35 @@ def reserve(db, alerts, now):
     db.execute('INSERT INTO attempts VALUES(?)',(now,)); db.commit(); return True
 
 
+def email_payload(alerts):
+    payload = {
+        k: os.getenv(v)
+        for k, v in {
+            "service_id": "EMAILJS_SERVICE_ID",
+            "template_id": "EMAILJS_TEMPLATE_ID",
+            "user_id": "EMAILJS_PUBLIC_KEY",
+            "accessToken": "EMAILJS_PRIVATE_KEY",
+        }.items()
+    }
+    account = os.getenv("EMAILJS_ACCOUNT_TEMPLATE_ID")
+    operator = os.getenv("RESUMEPILOT_ALERT_OPERATOR_EMAIL", "")
+    if not all(payload.values()) or not account or payload["template_id"] == account:
+        raise RuntimeError("Fixed operator template required")
+    if operator.count("@") != 1 or any(c.isspace() for c in operator):
+        raise RuntimeError("Operator email required")
+
+    payload["template_params"] = {
+        "customer_email": operator,
+        "user_id": "system",
+        "category": "Operational alert",
+        "subject": "ResumePilot operational alert" if alerts else "ResumePilot recovery",
+        "message": "; ".join(alerts) if alerts else "All monitored checks recovered.",
+    }
+    return payload
+
+
 def deliver(alerts):
-    payload = {k:os.environ[v] for k,v in {'service_id':'EMAILJS_SERVICE_ID','template_id':'EMAILJS_ALERT_TEMPLATE_ID','user_id':'EMAILJS_PUBLIC_KEY','accessToken':'EMAILJS_PRIVATE_KEY'}.items()}
-    payload['template_params']={'subject':'ResumePilot operational alert' if alerts else 'ResumePilot recovery','message':'; '.join(alerts) if alerts else 'All monitored checks recovered.'}
+    payload = email_payload(alerts)
     req=urllib.request.Request('https://api.emailjs.com/api/v1.0/email/send',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'},method='POST')
     with urllib.request.urlopen(req,timeout=15) as response:
         if response.status!=200: raise RuntimeError('Delivery failed')
@@ -30,8 +56,7 @@ def deliver(alerts):
 def main():
     if os.getenv('RESUMEPILOT_ALERT_EMAIL_ENABLED')!='1':
         print('Email alerts disabled',flush=True); return
-    for key in ('EMAILJS_SERVICE_ID','EMAILJS_ALERT_TEMPLATE_ID','EMAILJS_PUBLIC_KEY','EMAILJS_PRIVATE_KEY'):
-        if not os.getenv(key): raise SystemExit('Missing email configuration: '+key)
+    email_payload([])
     path=Path(os.environ['RESUMEPILOT_DATABASE'])
     with sqlite3.connect('/alert-state/state.sqlite') as db:
         while True:
