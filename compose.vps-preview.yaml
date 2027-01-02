@@ -40,6 +40,7 @@ services:
       - ./admin_console.py:/app/admin_console.py:ro
       - ./admin_alert_worker.py:/app/admin_alert_worker.py:ro
       - /var/lib/resumepilot-backup-status:/backup-status:ro
+      - /var/lib/resumepilot-alert-state:/alert-state:ro
     networks:
       - postgres_private
       - admin_access
@@ -53,6 +54,42 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
 
+  alert-worker:
+    profiles: ["ops-alerts"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.deploy
+    container_name: resumepilot-alert-worker
+    command: ["python", "-B", "/app/admin_email_alerts.py"]
+    env_file:
+      - "${HOME}/ResumePilot-Private/postgres-cutover.env"
+      - "${HOME}/ResumePilot-Private/email-runtime.env"
+      - path: "${HOME}/ResumePilot-Private/alert-runtime.env"
+        required: false
+    environment:
+      RESUMEPILOT_DATABASE: /data/staging.sqlite
+      RESUMEPILOT_DAILY_BACKUP_RECEIPT: /backup-status/latest.json
+      RESUMEPILOT_ALERT_EMAIL_ENABLED: "1"
+    volumes:
+      - ./admin_email_alerts.py:/app/admin_email_alerts.py:ro
+      - ./admin_alert_worker.py:/app/admin_alert_worker.py:ro
+      - /var/lib/resumepilot-backup-status:/backup-status:ro
+      - /var/lib/resumepilot-alert-state:/alert-state
+    networks:
+      - postgres_private
+      - alerts_egress
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+
 networks:
+  alerts_egress:
+    driver: bridge
   admin_access:
     driver: bridge
