@@ -100,7 +100,45 @@ def _postgres_backup_receipt_signals(now):
         return ['PostgreSQL backup monitoring unavailable']
 
 
+def daily_backup_status(path, now):
+    import json
+    try:
+        if path.stat().st_size > 4096:
+            raise ValueError("Oversized receipt")
+        receipt = json.loads(path.read_text())
+        stamp = receipt["created_at"]
+        size = receipt["bytes"]
+        free = receipt["free_percent"]
+        if any(type(v) is not int for v in (stamp, size, free)):
+            raise ValueError("Invalid receipt")
+        if stamp <= 0 or stamp > now + 300 or size <= 0 or not 0 <= free <= 100:
+            raise ValueError("Invalid receipt")
+    except (OSError, ValueError, KeyError, TypeError):
+        return {
+            "status": "Unavailable",
+            "signals": ["Daily backup receipt missing or invalid"],
+        }
+
+    age = max(0, now - stamp)
+    signals = []
+    if age >= 26 * 3600:
+        signals.append("Daily encrypted backup is stale")
+    if free < 15:
+        signals.append("Backup disk free space below 15%")
+
+    return {
+        "status": "WARNING" if signals else "OK",
+        "archive_bytes": size,
+        "age_hours": round(age / 3600, 2),
+        "disk_free_percent": free,
+        "signals": signals,
+    }
+
+
 def postgres_backup_signals(now):
+    receipt = os.getenv("RESUMEPILOT_DAILY_BACKUP_RECEIPT")
+    if receipt:
+        return daily_backup_status(Path(receipt), now)["signals"]
     alerts = []
     root = Path(os.getenv(
         'RESUMEPILOT_POSTGRES_BACKUP_DIR',
