@@ -168,3 +168,11 @@ remain acceptance requirements.
 - [ ] Validate AI spending controls.
 - [ ] Complete public HTTPS and policy acceptance.
 - [ ] Enable controlled production launch.
+
+## Operational alert deployment
+
+Daily encrypted backups are scheduled every 24 hours.
+The monitoring implementation allows two hours of scheduling grace.
+Operational alerts use the fixed-recipient EmailJS support template,
+separate from account verification and recovery. Worker startup,
+live delivery and continuous monitoring must be verified on the VPS.
